@@ -37,6 +37,10 @@ private fun ConverterScreen() {
     var output by remember { mutableStateOf("") }
     var status by remember { mutableStateOf("کانفیگ‌ها را وارد کنید؛ برنامه به سرورها متصل نمی‌شود.") }
     var detour by remember { mutableStateOf("") }
+    var upstreamHost by remember { mutableStateOf("") }
+    var upstreamPort by remember { mutableStateOf("8080") }
+    var upstreamUser by remember { mutableStateOf("") }
+    var upstreamPassword by remember { mutableStateOf("") }
 
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
@@ -67,12 +71,12 @@ private fun ConverterScreen() {
             label = { Text("JSON پایه (اختیاری؛ ساختار آن حفظ می‌شود)") },
             modifier = Modifier.fillMaxWidth().heightIn(min = 110.dp)
         )
-        OutlinedTextField(
-            value = detour, onValueChange = { detour = it },
-            label = { Text("تگ HTTP upstream (اختیاری)") },
-            supportingText = { Text("این تگ باید به یک outbound از نوع http در JSON پایه اشاره کند.") },
-            modifier = Modifier.fillMaxWidth(), singleLine = true
-        )
+        Text("HTTP upstream برای Detour", fontWeight = FontWeight.SemiBold)
+        OutlinedTextField(upstreamHost, { upstreamHost = it }, label = { Text("آدرس سرور HTTP") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+        OutlinedTextField(upstreamPort, { upstreamPort = it.filter(Char::isDigit).take(5) }, label = { Text("پورت HTTP") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+        OutlinedTextField(upstreamUser, { upstreamUser = it }, label = { Text("نام کاربری (اختیاری)") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+        OutlinedTextField(upstreamPassword, { upstreamPassword = it }, label = { Text("رمز عبور (اختیاری)") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+        OutlinedTextField(value = detour, onValueChange = { detour = it }, label = { Text("تگ HTTP upstream (خالی = بدون Detour)") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
         Button(onClick = {
             try {
                 require(prefix.isNotBlank()) { "پیشوند نام‌گذاری را وارد کنید." }
@@ -81,6 +85,20 @@ private fun ConverterScreen() {
                 val nodes = lines.map(::parseNode)
                 val root = if (base.isBlank()) starterConfig() else JSONObject(base)
                 val outbounds = root.optJSONArray("outbounds") ?: JSONArray().also { root.put("outbounds", it) }
+                if (upstreamHost.isNotBlank()) {
+                    val p = upstreamPort.toIntOrNull()
+                    require(p != null && p in 1..65535) { "پورت HTTP upstream نامعتبر است." }
+                    val http = JSONObject().put("type", "http").put("tag", "http-upstream").put("server", upstreamHost.trim()).put("server_port", p)
+                    if (upstreamUser.isNotBlank()) http.put("username", upstreamUser)
+                    if (upstreamPassword.isNotBlank()) http.put("password", upstreamPassword)
+                    val oldHttp = (0 until outbounds.length()).firstOrNull { outbounds.optJSONObject(it)?.optString("tag") == "http-upstream" }
+                    if (oldHttp == null) outbounds.put(http) else outbounds.put(oldHttp, http)
+                    if (detour.isBlank()) detour = "http-upstream"
+                }
+                if (detour.isNotBlank()) {
+                    val target = (0 until outbounds.length()).mapNotNull { outbounds.optJSONObject(it) }.firstOrNull { it.optString("tag") == detour.trim() }
+                    require(target != null && target.optString("type") == "http") { "Detour باید به یک outbound از نوع HTTP اشاره کند." }
+                }
                 val existingTags = (0 until outbounds.length()).mapNotNull { outbounds.optJSONObject(it)?.optString("tag") }.toMutableSet()
                 val tags = mutableListOf<String>()
                 nodes.forEachIndexed { i, node ->
