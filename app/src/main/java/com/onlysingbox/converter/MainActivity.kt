@@ -31,16 +31,24 @@ class MainActivity : ComponentActivity() {
 @Composable
 private fun ConverterScreen() {
     val context = LocalContext.current
-    var prefix by remember { mutableStateOf("uk") }
-    var raw by remember { mutableStateOf("") }
-    var base by remember { mutableStateOf("") }
-    var output by remember { mutableStateOf("") }
+    val prefs = remember { context.getSharedPreferences("converter_state", Context.MODE_PRIVATE) }
+    var prefix by remember { mutableStateOf(prefs.getString("prefix", "uk") ?: "uk") }
+    var raw by remember { mutableStateOf(prefs.getString("raw", "") ?: "") }
+    var base by remember { mutableStateOf(prefs.getString("base", "") ?: "") }
+    var output by remember { mutableStateOf(prefs.getString("output", "") ?: "") }
     var status by remember { mutableStateOf("کانفیگ‌ها را وارد کنید؛ برنامه به سرورها متصل نمی‌شود.") }
-    var detour by remember { mutableStateOf("") }
-    var upstreamHost by remember { mutableStateOf("") }
-    var upstreamPort by remember { mutableStateOf("8080") }
-    var upstreamUser by remember { mutableStateOf("") }
-    var upstreamPassword by remember { mutableStateOf("") }
+    var detour by remember { mutableStateOf(prefs.getString("detour", "") ?: "") }
+    var upstreamHost by remember { mutableStateOf(prefs.getString("upstreamHost", "") ?: "") }
+    var upstreamPort by remember { mutableStateOf(prefs.getString("upstreamPort", "8080") ?: "8080") }
+    var upstreamUser by remember { mutableStateOf(prefs.getString("upstreamUser", "") ?: "") }
+    var upstreamPassword by remember { mutableStateOf(prefs.getString("upstreamPassword", "") ?: "") }
+
+    LaunchedEffect(prefix, raw, base, output, detour, upstreamHost, upstreamPort, upstreamUser, upstreamPassword) {
+        prefs.edit().putString("prefix", prefix).putString("raw", raw).putString("base", base)
+            .putString("output", output).putString("detour", detour)
+            .putString("upstreamHost", upstreamHost).putString("upstreamPort", upstreamPort)
+            .putString("upstreamUser", upstreamUser).putString("upstreamPassword", upstreamPassword).apply()
+    }
 
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
