@@ -18,6 +18,7 @@ import androidx.compose.ui.unit.dp
 import org.json.JSONArray
 import org.json.JSONObject
 import java.net.URI
+import java.net.URLDecoder
 import java.util.Base64
 
 class MainActivity : ComponentActivity() {
@@ -37,40 +38,75 @@ private fun ConverterScreen() {
     var status by remember { mutableStateOf("کانفیگ‌ها را وارد کنید؛ برنامه به سرورها متصل نمی‌شود.") }
     var detour by remember { mutableStateOf("") }
 
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    Column(
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
         Text("OnlySingBoxConverter", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
         Text("تبدیل کانفیگ به فرمت Sing-box، بدون اسکن یا اتصال")
-        OutlinedTextField(prefix, { prefix = it.lowercase().filter { c -> c.isLetterOrDigit() }.take(8) }, label = { Text("پیشوند نام سرورها (مثلاً uk)") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
-        OutlinedTextField(raw, { raw = it }, label = { Text("کانفیگ‌ها؛ هر خط یک سرور") }, modifier = Modifier.fillMaxWidth().heightIn(min = 130.dp))
+        OutlinedTextField(
+            value = prefix, onValueChange = { prefix = it.lowercase().filter(Char::isLetterOrDigit).take(8) },
+            label = { Text("پیشوند نام سرورها (مثلاً uk)") }, modifier = Modifier.fillMaxWidth(), singleLine = true
+        )
+        OutlinedTextField(
+            value = raw, onValueChange = { raw = it },
+            label = { Text("کانفیگ‌ها؛ هر خط یک سرور") },
+            supportingText = { Text("لینک‌های VLESS، VMess، Shadowsocks، Trojan، Hysteria، SOCKS و HTTP") },
+            modifier = Modifier.fillMaxWidth().heightIn(min = 140.dp)
+        )
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Button(onClick = { raw = ""; status = "ورودی سرورها پاک شد." }, modifier = Modifier.weight(1f)) { Text("پاک‌کردن سرورهای اولیه") }
-            Button(onClick = { output = ""; status = "خروجی پاک شد." }, modifier = Modifier.weight(1f)) { Text("پاک‌کردن خروجی") }
+            Button(onClick = { raw = ""; status = "ورودی سرورها پاک شد." }, modifier = Modifier.weight(1f)) {
+                Text("پاک‌کردن سرورهای اولیه")
+            }
+            OutlinedButton(onClick = { output = ""; status = "خروجی پاک شد." }, modifier = Modifier.weight(1f)) {
+                Text("پاک‌کردن خروجی")
+            }
         }
-        OutlinedTextField(base, { base = it }, label = { Text("JSON پایه (اختیاری)") }, modifier = Modifier.fillMaxWidth().heightIn(min = 110.dp))
-        OutlinedTextField(detour, { detour = it }, label = { Text("تگ HTTP detour (اختیاری، باید در JSON پایه وجود داشته باشد)") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+        OutlinedTextField(
+            value = base, onValueChange = { base = it },
+            label = { Text("JSON پایه (اختیاری؛ ساختار آن حفظ می‌شود)") },
+            modifier = Modifier.fillMaxWidth().heightIn(min = 110.dp)
+        )
+        OutlinedTextField(
+            value = detour, onValueChange = { detour = it },
+            label = { Text("تگ HTTP upstream (اختیاری)") },
+            supportingText = { Text("این تگ باید به یک outbound از نوع http در JSON پایه اشاره کند.") },
+            modifier = Modifier.fillMaxWidth(), singleLine = true
+        )
         Button(onClick = {
             try {
-                val nodes = raw.lines().map { it.trim() }.filter { it.isNotBlank() }.map { parseNode(it) }
-                require(nodes.isNotEmpty()) { "حداقل یک کانفیگ وارد کنید." }
+                require(prefix.isNotBlank()) { "پیشوند نام‌گذاری را وارد کنید." }
+                val lines = raw.lines().map(String::trim).filter(String::isNotBlank)
+                require(lines.isNotEmpty()) { "حداقل یک کانفیگ وارد کنید." }
+                val nodes = lines.map(::parseNode)
                 val root = if (base.isBlank()) starterConfig() else JSONObject(base)
                 val outbounds = root.optJSONArray("outbounds") ?: JSONArray().also { root.put("outbounds", it) }
+                val existingTags = (0 until outbounds.length()).mapNotNull { outbounds.optJSONObject(it)?.optString("tag") }.toMutableSet()
                 val tags = mutableListOf<String>()
                 nodes.forEachIndexed { i, node ->
-                    val tag = prefix.ifBlank { "proxy" } + (i + 1).toString().padStart(2, '0')
-                    require((0 until outbounds.length()).none { outbounds.optJSONObject(it)?.optString("tag") == tag }) { "تگ تکراری: $tag" }
+                    val tag = prefix + (i + 1).toString().padStart(2, '0')
+                    require(tag !in existingTags) { "تگ تکراری در JSON پایه: $tag" }
                     node.put("tag", tag)
                     if (detour.isNotBlank()) node.put("detour", detour.trim())
                     outbounds.put(node)
+                    existingTags.add(tag)
                     tags.add(tag)
                 }
-                upsertGroup(outbounds, "select", "proxy", tags)
+                upsertGroup(outbounds, "selector", "proxy", tags + listOf("direct").filter { "direct" in existingTags })
                 upsertGroup(outbounds, "urltest", "auto", tags)
+                val route = root.optJSONObject("route") ?: JSONObject().also { root.put("route", it) }
+                if (!route.has("final")) route.put("final", "proxy")
                 output = root.toString(2)
                 status = "تبدیل انجام شد: ${nodes.size} سرور"
-            } catch (e: Exception) { status = "خطا: ${e.message ?: "ورودی نامعتبر"}" }
+            } catch (e: Exception) {
+                status = "خطا: ${e.message ?: "ورودی نامعتبر"}"
+            }
         }, modifier = Modifier.fillMaxWidth()) { Text("تبدیل به Sing-box") }
         Text(status, color = MaterialTheme.colorScheme.primary)
-        OutlinedTextField(output, { output = it }, label = { Text("JSON خروجی") }, modifier = Modifier.fillMaxWidth().heightIn(min = 220.dp))
+        OutlinedTextField(
+            value = output, onValueChange = { output = it }, label = { Text("JSON خروجی") },
+            modifier = Modifier.fillMaxWidth().heightIn(min = 220.dp)
+        )
         Button(onClick = {
             if (output.isNotBlank()) {
                 val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
@@ -89,65 +125,172 @@ private fun starterConfig() = JSONObject().apply {
 }
 
 private fun upsertGroup(arr: JSONArray, type: String, tag: String, members: List<String>) {
-    val group = JSONObject().put("type", type).put("tag", tag).put("outbounds", JSONArray(members))
+    val group = JSONObject().put("type", type).put("tag", tag).put("outbounds", JSONArray(members.distinct()))
+    if (type == "urltest") {
+        group.put("url", "https://www.gstatic.com/generate_204")
+        group.put("interval", "3m")
+        group.put("tolerance", 50)
+    }
     val idx = (0 until arr.length()).firstOrNull { arr.optJSONObject(it)?.optString("tag") == tag }
     if (idx == null) arr.put(group) else arr.put(idx, group)
 }
 
 private fun parseNode(link: String): JSONObject {
-    val scheme = link.substringBefore("://", "").lowercase()
+    val clean = link.trim()
+    val scheme = clean.substringBefore("://", "").lowercase()
     require(scheme.isNotBlank()) { "پروتکل نامشخص است." }
-    if (scheme == "vmess") return parseVmess(link)
-    val uri = URI(link)
+    if (scheme == "vmess") return parseVmess(clean)
+    if (scheme == "ss" || scheme == "shadowsocks") return parseShadowsocks(clean)
+
+    val uri = URI(clean)
     val host = uri.host ?: throw IllegalArgumentException("آدرس سرور قابل تشخیص نیست: $scheme")
-    val port = if (uri.port > 0) uri.port else when (scheme) { "https" -> 443; "http" -> 80; "ssh" -> 22; else -> 0 }
-    require(port in 1..65535) { "پورت نامعتبر است." }
-    val user = uri.rawUserInfo?.let { decode(it.substringBefore(':')) }.orEmpty()
-    val pass = uri.rawUserInfo?.let { decode(it.substringAfter(':', "")) }.orEmpty()
+    val query = query(uri.rawQuery)
+    val port = if (uri.port > 0) uri.port else when (scheme) {
+        "https" -> 443; "http" -> 80; "ssh" -> 22; "hysteria2", "hy2" -> 443; else -> 0
+    }
+    require(port in 1..65535) { "پورت نامعتبر است: $host" }
+    val userInfo = uri.rawUserInfo.orEmpty()
+    val user = userInfo.substringBefore(':').takeIf { userInfo.isNotEmpty() }?.let(::decode).orEmpty()
+    val pass = if (userInfo.contains(':')) decode(userInfo.substringAfter(':')) else ""
     val obj = JSONObject().put("server", host).put("server_port", port)
+
     when (scheme) {
-        "vless" -> obj.put("type", "vless").put("uuid", user).also { addTransportAndTls(it, uri) }
-        "trojan" -> obj.put("type", "trojan").put("password", user).also { addTransportAndTls(it, uri) }
-        "ss", "shadowsocks" -> {
-            obj.put("type", "shadowsocks")
-            val info = decode(uri.rawUserInfo ?: "").split(':', limit = 2)
-            require(info.size == 2) { "روش رمزنگاری یا رمز Shadowsocks نامعتبر است." }
-            obj.put("method", info[0]).put("password", info[1])
+        "vless" -> {
+            obj.put("type", "vless").put("uuid", user)
+            if (query["flow"].orEmpty().isNotBlank()) obj.put("flow", query["flow"])
+            addTransport(obj, query)
+            addTls(obj, query)
         }
-        "hysteria2", "hy2" -> obj.put("type", "hysteria2").put("password", user.ifBlank { pass }).also { addTls(it, uri) }
-        "hysteria" -> obj.put("type", "hysteria").put("auth_str", user.ifBlank { pass }).also { addTls(it, uri) }
-        "socks", "socks5" -> obj.put("type", "socks").also { if (user.isNotBlank()) it.put("username", user); if (pass.isNotBlank()) it.put("password", pass) }
-        "http", "https" -> obj.put("type", "http").also { if (user.isNotBlank()) it.put("username", user); if (pass.isNotBlank()) it.put("password", pass); if (scheme == "https") it.put("tls", JSONObject()) }
-        "ssh" -> obj.put("type", "ssh").also { if (user.isNotBlank()) it.put("user", user); if (pass.isNotBlank()) it.put("password", pass) }
+        "trojan" -> {
+            obj.put("type", "trojan").put("password", user)
+            addTransport(obj, query)
+            addTls(obj, query)
+        }
+        "hysteria2", "hy2" -> {
+            obj.put("type", "hysteria2").put("password", user.ifBlank { pass })
+            if (query["obfs"].orEmpty().isNotBlank()) obj.put("obfs", JSONObject().put("type", query["obfs"]).put("password", query["obfs-password"].orEmpty()))
+            addTls(obj, query, force = true)
+        }
+        "hysteria" -> {
+            obj.put("type", "hysteria")
+            if (user.isNotBlank()) obj.put("auth_str", user) else if (pass.isNotBlank()) obj.put("auth_str", pass)
+            addTls(obj, query, force = true)
+        }
+        "socks", "socks5" -> {
+            obj.put("type", "socks")
+            if (user.isNotBlank()) obj.put("username", user)
+            if (pass.isNotBlank()) obj.put("password", pass)
+        }
+        "http", "https" -> {
+            obj.put("type", "http")
+            if (user.isNotBlank()) obj.put("username", user)
+            if (pass.isNotBlank()) obj.put("password", pass)
+            if (scheme == "https") addTls(obj, query, force = true)
+        }
+        "ssh" -> {
+            obj.put("type", "ssh")
+            if (user.isNotBlank()) obj.put("user", user)
+            if (pass.isNotBlank()) obj.put("password", pass)
+        }
         else -> throw IllegalArgumentException("پروتکل پشتیبانی‌نشده: $scheme")
     }
     return obj
 }
 
+private fun parseShadowsocks(link: String): JSONObject {
+    val body = link.substringAfter("://").substringBefore('#')
+    val authority = body.substringBefore('?')
+    val queryPart = body.substringAfter('?', "")
+    val serverPart: String
+    val credentials: String
+    if (authority.contains('@')) {
+        credentials = authority.substringBeforeLast('@')
+        serverPart = authority.substringAfterLast('@')
+    } else {
+        val decoded = decodeBase64(authority.substringBefore('@'))
+        val at = decoded.lastIndexOf('@')
+        require(at > 0) { "لینک Shadowsocks نامعتبر است." }
+        credentials = decoded.substring(0, at)
+        serverPart = decoded.substring(at + 1)
+    }
+    val credentialText = if (credentials.contains(':')) credentials else decodeBase64(credentials)
+    val method = credentialText.substringBefore(':')
+    val password = credentialText.substringAfter(':', "")
+    require(method.isNotBlank() && password.isNotBlank()) { "روش رمزنگاری یا رمز Shadowsocks نامعتبر است." }
+    val serverUri = URI("ss://x@$serverPart")
+    val port = serverUri.port
+    require(serverUri.host != null && port in 1..65535) { "آدرس یا پورت Shadowsocks نامعتبر است." }
+    return JSONObject().put("type", "shadowsocks").put("server", serverUri.host)
+        .put("server_port", port).put("method", method).put("password", password)
+}
+
 private fun parseVmess(link: String): JSONObject {
-    val payload = link.substringAfter("://").substringBefore('#')
-    val decoded = try { String(Base64.getDecoder().decode(payload)) } catch (_: Exception) { String(Base64.getUrlDecoder().decode(payload)) }
-    val v = JSONObject(decoded)
-    val obj = JSONObject().put("type", "vmess").put("server", v.getString("add")).put("server_port", v.optInt("port", 443))
-        .put("uuid", v.getString("id")).put("alter_id", v.optInt("aid", 0)).put("security", v.optString("scy", "auto"))
-    val net = v.optString("net", "tcp")
-    if (net == "ws") obj.put("transport", JSONObject().put("type", "ws").put("path", v.optString("path", "/")).also { t -> if (v.optString("host").isNotBlank()) t.put("headers", JSONObject().put("Host", v.optString("host"))) })
-    if (v.optString("tls") == "tls") obj.put("tls", JSONObject().put("enabled", true).put("server_name", v.optString("sni", v.optString("host"))))
+    val payload = link.substringAfter("://").substringBefore('#').substringBefore('?')
+    val v = JSONObject(decodeBase64(payload))
+    val host = v.optString("add")
+    require(host.isNotBlank()) { "آدرس VMess موجود نیست." }
+    val port = v.optInt("port", 443)
+    require(port in 1..65535) { "پورت VMess نامعتبر است." }
+    val obj = JSONObject().put("type", "vmess").put("server", host).put("server_port", port)
+        .put("uuid", v.getString("id")).put("alter_id", v.optInt("aid", 0))
+        .put("security", v.optString("scy", "auto"))
+    val net = v.optString("net", "tcp").lowercase()
+    when (net) {
+        "ws" -> obj.put("transport", JSONObject().put("type", "ws").put("path", v.optString("path", "/"))
+            .also { t -> if (v.optString("host").isNotBlank()) t.put("headers", JSONObject().put("Host", v.optString("host"))) })
+        "grpc" -> obj.put("transport", JSONObject().put("type", "grpc").put("service_name", v.optString("path")))
+        "http" -> obj.put("transport", JSONObject().put("type", "http").put("path", JSONArray().put(v.optString("path", "/"))))
+    }
+    if (v.optString("tls") == "tls") {
+        obj.put("tls", JSONObject().put("enabled", true)
+            .also { if (v.optString("sni", v.optString("host")).isNotBlank()) it.put("server_name", v.optString("sni", v.optString("host"))) })
+    }
     return obj
 }
 
-private fun addTransportAndTls(obj: JSONObject, uri: URI) {
-    val q = query(uri.rawQuery)
-    val type = q["type"] ?: q["network"] ?: "tcp"
-    if (type != "tcp") obj.put("transport", JSONObject().put("type", type).also { if (type == "ws") it.put("path", q["path"] ?: "/") })
-    addTls(obj, uri)
+private fun addTransport(obj: JSONObject, q: Map<String, String>) {
+    val type = (q["type"] ?: q["network"] ?: "tcp").lowercase()
+    if (type == "tcp") return
+    val transport = JSONObject().put("type", type)
+    when (type) {
+        "ws", "httpupgrade" -> {
+            transport.put("path", q["path"] ?: "/")
+            val host = q["host"]
+            if (!host.isNullOrBlank()) transport.put("headers", JSONObject().put("Host", host))
+        }
+        "grpc" -> transport.put("service_name", q["serviceName"] ?: q["service_name"] ?: "")
+        "http" -> transport.put("path", JSONArray().put(q["path"] ?: "/"))
+    }
+    obj.put("transport", transport)
 }
-private fun addTls(obj: JSONObject, uri: URI) {
-    val q = query(uri.rawQuery)
-    if (q["security"] == "tls" || q["tls"] == "1" || uri.scheme == "https" || uri.scheme == "hysteria2" || uri.scheme == "hy2")
-        obj.put("tls", JSONObject().put("enabled", true).also { if (q["sni"].orEmpty().isNotBlank()) it.put("server_name", q["sni"]) })
+
+private fun addTls(obj: JSONObject, q: Map<String, String>, force: Boolean = false) {
+    val security = q["security"].orEmpty()
+    if (!force && security != "tls" && q["tls"] != "1" && q["fp"].isNullOrBlank() && q["pbk"].isNullOrBlank()) return
+    val tls = JSONObject().put("enabled", true)
+    val sni = q["sni"] ?: q["serverName"]
+    if (!sni.isNullOrBlank()) tls.put("server_name", sni)
+    if (!q["fp"].isNullOrBlank()) tls.put("utls", JSONObject().put("enabled", true).put("fingerprint", q["fp"]))
+    if (!q["pbk"].isNullOrBlank()) {
+        tls.put("reality", JSONObject().put("enabled", true).put("public_key", q["pbk"]).put("short_id", q["sid"].orEmpty()))
+    }
+    obj.put("tls", tls)
 }
-private fun query(raw: String?): Map<String, String> = raw.orEmpty().split("&").mapNotNull {
-    val p = it.split("=", limit = 2); if (p.isEmpty()) null else p[0] to decode(p.getOrElse(1) { "" })
+
+private fun query(raw: String?): Map<String, String> = raw.orEmpty().split("&").mapNotNull { item ->
+    if (item.isBlank()) null else {
+        val p = item.split("=", limit = 2)
+        decode(p[0]) to decode(p.getOrElse(1) { "" })
+    }
 }.toMap()
-private fun decode(s: String): String = java.net.URLDecoder.decode(s.replace("+", "%2B"), "UTF-8")
+
+private fun decode(s: String): String = URLDecoder.decode(s.replace("+", "%2B"), "UTF-8")
+
+private fun decodeBase64(value: String): String {
+    val normalized = value.replace('-', '+').replace('_', '/')
+    val padded = normalized + "=".repeat((4 - normalized.length % 4) % 4)
+    val bytes = try { Base64.getDecoder().decode(padded) } catch (_: IllegalArgumentException) {
+        Base64.getUrlDecoder().decode(padded)
+    }
+    return String(bytes, Charsets.UTF_8)
+}
