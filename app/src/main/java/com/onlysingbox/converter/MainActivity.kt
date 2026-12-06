@@ -79,8 +79,8 @@ private fun ConverterScreen() {
         Text("HTTP upstream برای Detour", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
         OutlinedTextField(upstreamHost, { upstreamHost = it }, label = { Text("آدرس سرور HTTP") }, modifier = Modifier.fillMaxWidth().height(50.dp), singleLine = true, textStyle = MaterialTheme.typography.bodySmall)
         OutlinedTextField(upstreamPort, { upstreamPort = it.filter(Char::isDigit).take(5) }, label = { Text("پورت HTTP") }, modifier = Modifier.fillMaxWidth().height(50.dp), singleLine = true, textStyle = MaterialTheme.typography.bodySmall)
-        OutlinedTextField(upstreamUser, { upstreamUser = it }, label = { Text("نام کاربری (اختیاری)") }, modifier = Modifier.fillMaxWidth().height(50.dp), singleLine = true, textStyle = MaterialTheme.typography.bodySmall)
-        OutlinedTextField(upstreamPassword, { upstreamPassword = it }, label = { Text("رمز عبور (اختیاری)") }, modifier = Modifier.fillMaxWidth().height(50.dp), singleLine = true, textStyle = MaterialTheme.typography.bodySmall)
+        OutlinedTextField(upstreamUser, { upstreamUser = it }, label = { Text("نام کاربری (اختیاری)", style = MaterialTheme.typography.labelSmall) }, modifier = Modifier.fillMaxWidth().height(50.dp), singleLine = true, textStyle = MaterialTheme.typography.bodySmall)
+        OutlinedTextField(upstreamPassword, { upstreamPassword = it }, label = { Text("رمز عبور (اختیاری)", style = MaterialTheme.typography.labelSmall) }, modifier = Modifier.fillMaxWidth().height(50.dp), singleLine = true, textStyle = MaterialTheme.typography.bodySmall)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
             Button(onClick = {
             try {
