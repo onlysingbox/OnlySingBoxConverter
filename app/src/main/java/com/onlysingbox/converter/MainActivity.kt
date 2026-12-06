@@ -147,20 +147,34 @@ private data class CountryLabel(val name: String, val flag: String)
 
 private fun parseCountryLabel(input: String): CountryLabel {
     val clean = input.trim()
-    if (clean.length >= 4) {
-        val lastCodePoint = clean.codePointBefore(clean.length)
-        val beforeLastIndex = clean.length - Character.charCount(lastCodePoint)
-        val previousCodePoint = if (beforeLastIndex > 0) clean.codePointBefore(beforeLastIndex) else -1
-        val isRegionalIndicator = lastCodePoint in 0x1F1E6..0x1F1FF &&
-            previousCodePoint in 0x1F1E6..0x1F1FF
-        if (isRegionalIndicator) {
-            val flagStart = beforeLastIndex - Character.charCount(previousCodePoint)
-            val countryName = clean.substring(0, flagStart).trimEnd()
-            val flag = clean.substring(flagStart)
+    if (clean.isEmpty()) return CountryLabel("", "")
+
+    // Android keyboards may append invisible emoji variation selectors.
+    fun previousEmojiCodePoint(end: Int): Pair<Int, Int>? {
+        var cursor = end
+        while (cursor > 0) {
+            val cp = clean.codePointBefore(cursor)
+            val start = cursor - Character.charCount(cp)
+            if (cp == 0xFE0E || cp == 0xFE0F || cp == 0x200D) {
+                cursor = start
+            } else {
+                return start to cp
+            }
+        }
+        return null
+    }
+
+    val last = previousEmojiCodePoint(clean.length)
+    if (last != null && last.second in 0x1F1E6..0x1F1FF) {
+        val previous = previousEmojiCodePoint(last.first)
+        if (previous != null && previous.second in 0x1F1E6..0x1F1FF) {
+            val countryName = clean.substring(0, previous.first).trim()
+            val flag = clean.substring(previous.first).trim()
             return CountryLabel(countryName, flag)
         }
     }
-    return CountryLabel(clean, "")
+
+    return CountryLabel(clean.trimEnd { it.isWhitespace() || it == '\u00A0' }, "")
 }
 
 private fun starterConfig(): JSONObject = JSONObject(
