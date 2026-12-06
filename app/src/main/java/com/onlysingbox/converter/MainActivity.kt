@@ -147,10 +147,20 @@ private data class CountryLabel(val name: String, val flag: String)
 
 private fun parseCountryLabel(input: String): CountryLabel {
     val clean = input.trim()
-    val flagMatch = Regex("([\\\\uD83C][\\\\uDDE6-\\\\uDDFF]{2})$").find(clean)
-    val flag = flagMatch?.value.orEmpty()
-    val countryName = if (flagMatch != null) clean.substring(0, flagMatch.range.first).trimEnd() else clean
-    return CountryLabel(countryName, flag)
+    if (clean.length >= 4) {
+        val lastCodePoint = clean.codePointBefore(clean.length)
+        val beforeLastIndex = clean.length - Character.charCount(lastCodePoint)
+        val previousCodePoint = if (beforeLastIndex > 0) clean.codePointBefore(beforeLastIndex) else -1
+        val isRegionalIndicator = lastCodePoint in 0x1F1E6..0x1F1FF &&
+            previousCodePoint in 0x1F1E6..0x1F1FF
+        if (isRegionalIndicator) {
+            val flagStart = beforeLastIndex - Character.charCount(previousCodePoint)
+            val countryName = clean.substring(0, flagStart).trimEnd()
+            val flag = clean.substring(flagStart)
+            return CountryLabel(countryName, flag)
+        }
+    }
+    return CountryLabel(clean, "")
 }
 
 private fun starterConfig(): JSONObject = JSONObject(
