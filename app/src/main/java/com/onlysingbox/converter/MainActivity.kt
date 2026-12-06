@@ -103,7 +103,7 @@ private fun ConverterScreen() {
                 val existingTags = (0 until outbounds.length()).mapNotNull { outbounds.optJSONObject(it)?.optString("tag") }.toMutableSet()
                 val tags = mutableListOf<String>()
                 nodes.forEachIndexed { i, node ->
-                    val tag = countryLabel.name + (i + 1).toString().padStart(2, '0') + countryLabel.flag
+                    val tag = countryLabel.name.trimEnd() + (i + 1).toString().padStart(2, '0') + countryLabel.flag
                     require(tag !in existingTags) { "تگ تکراری در JSON پایه: $tag" }
                     val orderedNode = orderNodeFields(node, tag, "http-upstream")
                     outbounds.put(orderedNode)
