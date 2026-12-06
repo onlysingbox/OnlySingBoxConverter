@@ -36,8 +36,8 @@ private fun ConverterScreen() {
     var raw by remember { mutableStateOf(prefs.getString("raw", "") ?: "") }
     var output by remember { mutableStateOf("") }
     var status by remember { mutableStateOf("کانفیگ‌ها را وارد کنید؛ برنامه به سرورها متصل نمی‌شود.") }
-    var upstreamHost by remember { mutableStateOf(prefs.getString("upstreamHost", "") ?: "") }
-    var upstreamPort by remember { mutableStateOf(prefs.getString("upstreamPort", "8080") ?: "8080") }
+    var upstreamHost by remember { mutableStateOf(prefs.getString("upstreamHost", "104.129.203.85") ?: "104.129.203.85") }
+    var upstreamPort by remember { mutableStateOf(prefs.getString("upstreamPort", "9480") ?: "9480") }
     var upstreamUser by remember { mutableStateOf(prefs.getString("upstreamUser", "") ?: "") }
     var upstreamPassword by remember { mutableStateOf(prefs.getString("upstreamPassword", "") ?: "") }
 
@@ -88,7 +88,8 @@ private fun ConverterScreen() {
                 require(p != null && p in 1..65535) { "پورت HTTP upstream نامعتبر است." }
                 val httpIndex = (0 until outbounds.length()).first { outbounds.optJSONObject(it)?.optString("tag") == "http-upstream" }
                 val http = outbounds.getJSONObject(httpIndex)
-                if (upstreamHost.isNotBlank()) http.put("server", upstreamHost.trim())
+                require(upstreamHost.isNotBlank()) { "آدرس HTTP upstream را وارد کنید." }
+                http.put("server", upstreamHost.trim())
                 http.put("server_port", p)
                 http.put("username", upstreamUser)
                 http.put("password", upstreamPassword)
@@ -102,7 +103,7 @@ private fun ConverterScreen() {
                     existingTags.add(tag)
                     tags.add(tag)
                 }
-                upsertGroup(outbounds, "selector", "proxy", tags + listOf("direct").filter { "direct" in existingTags })
+                upsertGroup(outbounds, "selector", "proxy", listOf("auto", "direct") + tags)
                 upsertGroup(outbounds, "urltest", "auto", tags)
                 val route = root.optJSONObject("route") ?: JSONObject().also { root.put("route", it) }
                 route.put("final", "proxy")
