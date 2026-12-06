@@ -213,7 +213,7 @@ private fun parseNode(link: String): JSONObject {
 
     when (scheme) {
         "vless" -> {
-            obj.put("type", "vless").put("uuid", user)
+            obj.put("type", "vless").put("uuid", user).put("packet_encoding", "xudp")
             if (query["flow"].orEmpty().isNotBlank()) obj.put("flow", query["flow"])
             addTransport(obj, query)
             addTls(obj, query)
