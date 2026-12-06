@@ -24,15 +24,20 @@ jobs:
 
       - name: Prepare and validate release signing key
         env:
-          SIGNING_KEY_BASE64: ${{ secrets.SIGNING_KEY_BASE64 }}
+          SIGNING_KEY_BASE64_1: ${{ secrets.SIGNING_KEY_BASE64_1 }}
+          SIGNING_KEY_BASE64_2: ${{ secrets.SIGNING_KEY_BASE64_2 }}
+          SIGNING_KEY_BASE64_3: ${{ secrets.SIGNING_KEY_BASE64_3 }}
+          SIGNING_KEY_BASE64_4: ${{ secrets.SIGNING_KEY_BASE64_4 }}
           SIGNING_STORE_PASSWORD: ${{ secrets.SIGNING_STORE_PASSWORD }}
           SIGNING_KEY_ALIAS: ${{ secrets.SIGNING_KEY_ALIAS }}
         run: |
           set -euo pipefail
-          test -n "$SIGNING_KEY_BASE64" || { echo "Missing SIGNING_KEY_BASE64 repository secret"; exit 1; }
-          test -n "$SIGNING_STORE_PASSWORD" || { echo "Missing SIGNING_STORE_PASSWORD repository secret"; exit 1; }
-          test -n "$SIGNING_KEY_ALIAS" || { echo "Missing SIGNING_KEY_ALIAS repository secret"; exit 1; }
-          printf '%s' "$SIGNING_KEY_BASE64" | tr -d '\r\n\t ' | base64 --ignore-garbage --decode > app/release-keystore.jks
+          for part in SIGNING_KEY_BASE64_1 SIGNING_KEY_BASE64_2 SIGNING_KEY_BASE64_3 SIGNING_KEY_BASE64_4; do
+            test -n "${!part}" || { echo "Missing repository secret: $part"; exit 1; }
+          done
+          test -n "$SIGNING_STORE_PASSWORD" || { echo "Missing SIGNING_STORE_PASSWORD"; exit 1; }
+          test -n "$SIGNING_KEY_ALIAS" || { echo "Missing SIGNING_KEY_ALIAS"; exit 1; }
+          printf '%s%s%s%s' "$SIGNING_KEY_BASE64_1" "$SIGNING_KEY_BASE64_2" "$SIGNING_KEY_BASE64_3" "$SIGNING_KEY_BASE64_4" | base64 --decode > app/release-keystore.jks
           test -s app/release-keystore.jks || { echo "Decoded signing key is empty"; exit 1; }
           keytool -list -keystore app/release-keystore.jks -storepass "$SIGNING_STORE_PASSWORD" -alias "$SIGNING_KEY_ALIAS" > /dev/null
           echo "Release signing key validated."
