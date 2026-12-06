@@ -41,11 +41,15 @@ private fun ConverterScreen() {
     var upstreamPort by remember { mutableStateOf(prefs.getString("upstreamPort", "9480") ?: "9480") }
     var upstreamUser by remember { mutableStateOf(prefs.getString("upstreamUser", "") ?: "") }
     var upstreamPassword by remember { mutableStateOf(prefs.getString("upstreamPassword", "") ?: "") }
+    var upstreamType by remember { mutableStateOf(prefs.getString("upstreamType", "http") ?: "http") }
+    var upstreamVersion by remember { mutableStateOf(prefs.getString("upstreamVersion", "5") ?: "5") }
+    var versionExpanded by remember { mutableStateOf(false) }
 
-    LaunchedEffect(prefix, raw, upstreamHost, upstreamPort, upstreamUser, upstreamPassword) {
+    LaunchedEffect(prefix, raw, upstreamHost, upstreamPort, upstreamUser, upstreamPassword, upstreamType, upstreamVersion) {
         prefs.edit().putString("prefix", prefix).putString("raw", raw)
             .putString("upstreamHost", upstreamHost).putString("upstreamPort", upstreamPort)
-            .putString("upstreamUser", upstreamUser).putString("upstreamPassword", upstreamPassword).apply()
+            .putString("upstreamUser", upstreamUser).putString("upstreamPassword", upstreamPassword)
+            .putString("upstreamType", upstreamType).putString("upstreamVersion", upstreamVersion).apply()
     }
 
     Column(
@@ -76,11 +80,30 @@ private fun ConverterScreen() {
                 Text("پاک‌کردن خروجی")
             }
         }
-        Text("HTTP upstream برای Detour", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
-        OutlinedTextField(upstreamHost, { upstreamHost = it }, label = { Text("آدرس سرور HTTP") }, modifier = Modifier.fillMaxWidth().height(50.dp), singleLine = true, textStyle = MaterialTheme.typography.bodySmall)
-        OutlinedTextField(upstreamPort, { upstreamPort = it.filter(Char::isDigit).take(5) }, label = { Text("پورت HTTP") }, modifier = Modifier.fillMaxWidth().height(50.dp), singleLine = true, textStyle = MaterialTheme.typography.bodySmall)
+        Text("Upstream برای Detour", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+            if (upstreamType == "http") Button(onClick = { }) { Text("HTTP") }
+            else OutlinedButton(onClick = { upstreamType = "http"; upstreamHost = "104.129.203.85"; upstreamPort = "9480" }) { Text("HTTP") }
+            if (upstreamType == "socks") Button(onClick = { }) { Text("SOCKS") }
+            else OutlinedButton(onClick = { upstreamType = "socks"; upstreamHost = "65.21.252.66"; upstreamPort = "10801" }) { Text("SOCKS") }
+        }
+        OutlinedTextField(upstreamHost, { upstreamHost = it }, label = { Text(if (upstreamType == "http") "آدرس سرور HTTP" else "آدرس سرور SOCKS") }, modifier = Modifier.fillMaxWidth().height(50.dp), singleLine = true, textStyle = MaterialTheme.typography.bodySmall)
+        OutlinedTextField(upstreamPort, { upstreamPort = it.filter(Char::isDigit).take(5) }, label = { Text(if (upstreamType == "http") "پورت HTTP" else "پورت SOCKS") }, modifier = Modifier.fillMaxWidth().height(50.dp), singleLine = true, textStyle = MaterialTheme.typography.bodySmall)
         OutlinedTextField(upstreamUser, { upstreamUser = it }, label = { Text("نام کاربری (اختیاری)", style = MaterialTheme.typography.labelSmall) }, modifier = Modifier.fillMaxWidth().height(50.dp), singleLine = true, textStyle = MaterialTheme.typography.bodySmall)
         OutlinedTextField(upstreamPassword, { upstreamPassword = it }, label = { Text("رمز عبور (اختیاری)", style = MaterialTheme.typography.labelSmall) }, modifier = Modifier.fillMaxWidth().height(50.dp), singleLine = true, textStyle = MaterialTheme.typography.bodySmall)
+        if (upstreamType == "socks") {
+            Box {
+                OutlinedButton(onClick = { versionExpanded = true }) { Text("Version: $upstreamVersion  ▾") }
+                DropdownMenu(expanded = versionExpanded, onDismissRequest = { versionExpanded = false }) {
+                    listOf("4a", "4", "5").forEach { version ->
+                        DropdownMenuItem(
+                            text = { Text(version) },
+                            onClick = { upstreamVersion = version; versionExpanded = false }
+                        )
+                    }
+                }
+            }
+        }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
             Button(onClick = {
             try {
@@ -92,20 +115,39 @@ private fun ConverterScreen() {
                 val root = starterConfig()
                 val outbounds = root.getJSONArray("outbounds")
                 val p = upstreamPort.toIntOrNull()
-                require(p != null && p in 1..65535) { "پورت HTTP upstream نامعتبر است." }
-                val httpIndex = (0 until outbounds.length()).first { outbounds.optJSONObject(it)?.optString("tag") == "http-upstream" }
-                val http = outbounds.getJSONObject(httpIndex)
-                require(upstreamHost.isNotBlank()) { "آدرس HTTP upstream را وارد کنید." }
-                http.put("server", upstreamHost.trim())
-                http.put("server_port", p)
-                http.put("username", upstreamUser)
-                http.put("password", upstreamPassword)
+                require(p != null && p in 1..65535) { "پورت Upstream نامعتبر است." }
+                require(upstreamHost.isNotBlank()) { "آدرس سرور Upstream را وارد کنید." }
+                val upstreamTag = if (upstreamType == "socks") "socks-upstream" else "http-upstream"
+                val upstreamIndex = (0 until outbounds.length()).first {
+                    val tag = outbounds.optJSONObject(it)?.optString("tag")
+                    tag == "http-upstream" || tag == "socks-upstream"
+                }
+                val upstream = if (upstreamType == "socks") {
+                    JSONObject()
+                        .put("type", "socks")
+                        .put("tag", "socks-upstream")
+                        .put("server", upstreamHost.trim())
+                        .put("server_port", p)
+                        .put("username", upstreamUser)
+                        .put("password", upstreamPassword)
+                        .put("version", upstreamVersion)
+                } else {
+                    JSONObject()
+                        .put("type", "http")
+                        .put("tag", "http-upstream")
+                        .put("server", upstreamHost.trim())
+                        .put("server_port", p)
+                        .put("username", upstreamUser)
+                        .put("password", upstreamPassword)
+                        .put("tls", JSONObject().put("enabled", false).put("server_name", "").put("insecure", false))
+                }
+                outbounds.put(upstreamIndex, upstream)
                 val existingTags = (0 until outbounds.length()).mapNotNull { outbounds.optJSONObject(it)?.optString("tag") }.toMutableSet()
                 val tags = mutableListOf<String>()
                 nodes.forEachIndexed { i, node ->
                     val tag = countryLabel.name.trimEnd() + (i + 1).toString().padStart(2, '0') + countryLabel.flag
                     require(tag !in existingTags) { "تگ تکراری در JSON پایه: $tag" }
-                    val orderedNode = orderNodeFields(node, tag, "http-upstream")
+                    val orderedNode = orderNodeFields(node, tag, upstreamTag)
                     outbounds.put(orderedNode)
                     existingTags.add(tag)
                     tags.add(tag)
