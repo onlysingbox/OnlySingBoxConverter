@@ -34,18 +34,15 @@ private fun ConverterScreen() {
     val prefs = remember { context.getSharedPreferences("converter_state", Context.MODE_PRIVATE) }
     var prefix by remember { mutableStateOf(prefs.getString("prefix", "uk") ?: "uk") }
     var raw by remember { mutableStateOf(prefs.getString("raw", "") ?: "") }
-    var base by remember { mutableStateOf(prefs.getString("base", "") ?: "") }
-    var output by remember { mutableStateOf(prefs.getString("output", "") ?: "") }
+    var output by remember { mutableStateOf("") }
     var status by remember { mutableStateOf("کانفیگ‌ها را وارد کنید؛ برنامه به سرورها متصل نمی‌شود.") }
-    var detour by remember { mutableStateOf(prefs.getString("detour", "") ?: "") }
     var upstreamHost by remember { mutableStateOf(prefs.getString("upstreamHost", "") ?: "") }
     var upstreamPort by remember { mutableStateOf(prefs.getString("upstreamPort", "8080") ?: "8080") }
     var upstreamUser by remember { mutableStateOf(prefs.getString("upstreamUser", "") ?: "") }
     var upstreamPassword by remember { mutableStateOf(prefs.getString("upstreamPassword", "") ?: "") }
 
-    LaunchedEffect(prefix, raw, base, output, detour, upstreamHost, upstreamPort, upstreamUser, upstreamPassword) {
-        prefs.edit().putString("prefix", prefix).putString("raw", raw).putString("base", base)
-            .putString("output", output).putString("detour", detour)
+    LaunchedEffect(prefix, raw, upstreamHost, upstreamPort, upstreamUser, upstreamPassword) {
+        prefs.edit().putString("prefix", prefix).putString("raw", raw)
             .putString("upstreamHost", upstreamHost).putString("upstreamPort", upstreamPort)
             .putString("upstreamUser", upstreamUser).putString("upstreamPassword", upstreamPassword).apply()
     }
@@ -74,45 +71,33 @@ private fun ConverterScreen() {
                 Text("پاک‌کردن خروجی")
             }
         }
-        OutlinedTextField(
-            value = base, onValueChange = { base = it },
-            label = { Text("JSON پایه (اختیاری؛ ساختار آن حفظ می‌شود)") },
-            modifier = Modifier.fillMaxWidth().heightIn(min = 110.dp)
-        )
         Text("HTTP upstream برای Detour", fontWeight = FontWeight.SemiBold)
         OutlinedTextField(upstreamHost, { upstreamHost = it }, label = { Text("آدرس سرور HTTP") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
         OutlinedTextField(upstreamPort, { upstreamPort = it.filter(Char::isDigit).take(5) }, label = { Text("پورت HTTP") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
         OutlinedTextField(upstreamUser, { upstreamUser = it }, label = { Text("نام کاربری (اختیاری)") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
         OutlinedTextField(upstreamPassword, { upstreamPassword = it }, label = { Text("رمز عبور (اختیاری)") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
-        OutlinedTextField(value = detour, onValueChange = { detour = it }, label = { Text("تگ HTTP upstream (خالی = بدون Detour)") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
         Button(onClick = {
             try {
                 require(prefix.isNotBlank()) { "پیشوند نام‌گذاری را وارد کنید." }
                 val lines = raw.lines().map(String::trim).filter(String::isNotBlank)
                 require(lines.isNotEmpty()) { "حداقل یک کانفیگ وارد کنید." }
                 val nodes = lines.map(::parseNode)
-                val root = if (base.isBlank()) starterConfig() else JSONObject(base)
-                val outbounds = root.optJSONArray("outbounds") ?: JSONArray().also { root.put("outbounds", it) }
-                if (upstreamHost.isNotBlank()) {
-                    val p = upstreamPort.toIntOrNull()
-                    require(p != null && p in 1..65535) { "پورت HTTP upstream نامعتبر است." }
-                    val http = JSONObject().put("type", "http").put("tag", "http-upstream").put("server", upstreamHost.trim()).put("server_port", p)
-                    if (upstreamUser.isNotBlank()) http.put("username", upstreamUser)
-                    if (upstreamPassword.isNotBlank()) http.put("password", upstreamPassword)
-                    val oldHttp = (0 until outbounds.length()).firstOrNull { outbounds.optJSONObject(it)?.optString("tag") == "http-upstream" }
-                    if (oldHttp == null) outbounds.put(http) else outbounds.put(oldHttp, http)
-                    if (detour.isBlank()) detour = "http-upstream"
-                }
-                if (detour.isNotBlank()) {
-                    val target = (0 until outbounds.length()).mapNotNull { outbounds.optJSONObject(it) }.firstOrNull { it.optString("tag") == detour.trim() }
-                    require(target != null && target.optString("type") == "http") { "Detour باید به یک outbound از نوع HTTP اشاره کند." }
-                }
+                val root = starterConfig()
+                val outbounds = root.getJSONArray("outbounds")
+                val p = upstreamPort.toIntOrNull()
+                require(p != null && p in 1..65535) { "پورت HTTP upstream نامعتبر است." }
+                val httpIndex = (0 until outbounds.length()).first { outbounds.optJSONObject(it)?.optString("tag") == "http-upstream" }
+                val http = outbounds.getJSONObject(httpIndex)
+                if (upstreamHost.isNotBlank()) http.put("server", upstreamHost.trim())
+                http.put("server_port", p)
+                http.put("username", upstreamUser)
+                http.put("password", upstreamPassword)
                 val existingTags = (0 until outbounds.length()).mapNotNull { outbounds.optJSONObject(it)?.optString("tag") }.toMutableSet()
                 val tags = mutableListOf<String>()
                 nodes.forEachIndexed { i, node ->
                     val tag = prefix + (i + 1).toString().padStart(2, '0')
                     require(tag !in existingTags) { "تگ تکراری در JSON پایه: $tag" }
-                    val orderedNode = orderNodeFields(node, tag, detour.trim().takeIf { detour.isNotBlank() })
+                    val orderedNode = orderNodeFields(node, tag, "http-upstream")
                     outbounds.put(orderedNode)
                     existingTags.add(tag)
                     tags.add(tag)
@@ -120,7 +105,7 @@ private fun ConverterScreen() {
                 upsertGroup(outbounds, "selector", "proxy", tags + listOf("direct").filter { "direct" in existingTags })
                 upsertGroup(outbounds, "urltest", "auto", tags)
                 val route = root.optJSONObject("route") ?: JSONObject().also { root.put("route", it) }
-                if (!route.has("final")) route.put("final", "proxy")
+                route.put("final", "proxy")
                 output = root.toString(2)
                 status = "تبدیل انجام شد: ${nodes.size} سرور"
             } catch (e: Exception) {
@@ -128,10 +113,6 @@ private fun ConverterScreen() {
             }
         }, modifier = Modifier.fillMaxWidth()) { Text("تبدیل به Sing-box") }
         Text(status, color = MaterialTheme.colorScheme.primary)
-        OutlinedTextField(
-            value = output, onValueChange = { output = it }, label = { Text("JSON خروجی") },
-            modifier = Modifier.fillMaxWidth().heightIn(min = 220.dp)
-        )
         Button(onClick = {
             if (output.isNotBlank()) {
                 val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
@@ -142,19 +123,96 @@ private fun ConverterScreen() {
     }
 }
 
-private fun starterConfig() = JSONObject().apply {
-    put("log", JSONObject().put("level", "info"))
-    put("inbounds", JSONArray())
-    put("outbounds", JSONArray().put(JSONObject().put("type", "direct").put("tag", "direct")))
-    put("route", JSONObject().put("final", "proxy"))
-}
+private fun starterConfig(): JSONObject = JSONObject(
+    """
+    {
+      "dns": {
+        "final": "local-dns",
+        "rules": [
+          {
+            "action": "route",
+            "clash_mode": "telegramch: @OnlySingBox",
+            "server": "proxy-dns",
+            "source_ip_cidr": ["172.19.0.0/30", "fdfe:dcba:9876::1/126"]
+          },
+          {
+            "action": "route",
+            "server": "proxy-dns",
+            "source_ip_cidr": ["172.19.0.0/30", "fdfe:dcba:9876::1/126"]
+          },
+          {
+            "action": "route",
+            "clash_mode": "telegramch: @OnlySingBox",
+            "server": "proxy-dns"
+          },
+          {"action": "route", "clash_mode": "Direct", "server": "direct-dns"},
+          {"action": "route", "rule_set": ["geosite-ir"], "server": "direct-dns"}
+        ],
+        "servers": [
+          {"type": "tcp", "tag": "proxy-dns", "server": "1.1.1.1", "server_port": 53, "detour": "auto"},
+          {"type": "local", "tag": "local-dns"},
+          {"type": "tcp", "tag": "direct-dns", "server": "8.8.8.8", "server_port": 53, "detour": "auto"}
+        ],
+        "strategy": "prefer_ipv4"
+      },
+      "inbounds": [
+        {
+          "address": ["172.19.0.1/30", "fdfe:dcba:9876::1/126"],
+          "auto_route": true,
+          "endpoint_independent_nat": false,
+          "mtu": 1500,
+          "platform": {"http_proxy": {"enabled": true, "server": "127.0.0.1", "server_port": 2080}},
+          "stack": "system",
+          "strict_route": false,
+          "type": "tun"
+        },
+        {"listen": "127.0.0.1", "listen_port": 2080, "type": "mixed", "users": []}
+      ],
+      "outbounds": [
+        {"outbounds": ["auto", "direct"], "tag": "proxy", "type": "selector", "default": "auto"},
+        {"interval": "10m", "outbounds": [], "tag": "auto", "tolerance": 50, "type": "urltest", "url": "http://www.gstatic.com/generate_204"},
+        {"tag": "direct", "type": "direct"},
+        {
+          "type": "http",
+          "tag": "http-upstream",
+          "server": "104.129.203.85",
+          "server_port": 9480,
+          "username": "",
+          "password": "",
+          "tls": {"enabled": false, "server_name": "", "insecure": false}
+        }
+      ],
+      "route": {
+        "auto_detect_interface": true,
+        "final": "proxy",
+        "rule_set": [
+          {"download_detour": "direct", "format": "binary", "tag": "geosite-ads", "type": "remote", "url": "https://raw.githubusercontent.com/itsyebekhe/meta-rules-dat-sing/main/geo/geosite/category-ads-all.srs"},
+          {"download_detour": "direct", "format": "binary", "tag": "geosite-private", "type": "remote", "url": "https://raw.githubusercontent.com/itsyebekhe/meta-rules-dat-sing/main/geo/geosite/private.srs"},
+          {"download_detour": "direct", "format": "binary", "tag": "geosite-ir", "type": "remote", "url": "https://raw.githubusercontent.com/itsyebekhe/meta-rules-dat-sing/main/geo/geosite/category-ir.srs"},
+          {"download_detour": "direct", "format": "binary", "tag": "geoip-private", "type": "remote", "url": "https://raw.githubusercontent.com/itsyebekhe/meta-rules-dat-sing/main/geo/geoip/private.srs"},
+          {"download_detour": "direct", "format": "binary", "tag": "geoip-ir", "type": "remote", "url": "https://raw.githubusercontent.com/itsyebekhe/meta-rules-dat-sing/main/geo/geoip/ir.srs"}
+        ],
+        "rules": [
+          {"action": "sniff"},
+          {"action": "route", "clash_mode": "Direct", "outbound": "direct"},
+          {"action": "route", "clash_mode": "telegramch: @OnlySingBox", "outbound": "proxy"},
+          {"action": "hijack-dns", "protocol": "dns"},
+          {"action": "route", "outbound": "direct", "rule_set": ["geoip-private", "geosite-private", "geosite-ir", "geoip-ir"]},
+          {"action": "reject", "rule_set": ["geosite-ads"]}
+        ]
+      }
+    }
+    """.trimIndent()
+)
 
 private fun upsertGroup(arr: JSONArray, type: String, tag: String, members: List<String>) {
     val group = JSONObject().put("type", type).put("tag", tag).put("outbounds", JSONArray(members.distinct()))
     if (type == "urltest") {
-        group.put("url", "https://www.gstatic.com/generate_204")
-        group.put("interval", "3m")
+        group.put("url", "http://www.gstatic.com/generate_204")
+        group.put("interval", "10m")
         group.put("tolerance", 50)
+    } else {
+        group.put("default", "auto")
     }
     val idx = (0 until arr.length()).firstOrNull { arr.optJSONObject(it)?.optString("tag") == tag }
     if (idx == null) arr.put(group) else arr.put(idx, group)
@@ -165,30 +223,29 @@ private fun orderNodeFields(node: JSONObject, tag: String, detour: String?): JSO
     val type = node.optString("type")
     ordered.put("type", type)
     ordered.put("tag", tag)
-
-    val authKeys = when (type) {
-        "vless", "vmess" -> listOf("uuid")
-        "shadowsocks", "trojan", "hysteria2" -> listOf("password")
-        "hysteria" -> listOf("auth_str")
-        "socks", "http" -> listOf("username", "password")
-        "ssh" -> listOf("user", "password")
-        else -> emptyList()
+    val preferred = when (type) {
+        "vless" -> listOf("server", "server_port", "uuid", "detour", "flow", "packet_encoding", "tls", "transport")
+        "vmess" -> listOf("server", "server_port", "uuid", "detour", "security", "alter_id", "tls", "transport", "packet_encoding")
+        "shadowsocks" -> listOf("server", "server_port", "method", "password", "detour", "plugin", "plugin_opts")
+        "trojan", "hysteria2" -> listOf("server", "server_port", "password", "detour", "tls", "transport", "obfs", "multiplex")
+        "hysteria" -> listOf("server", "server_port", "auth_str", "detour", "tls", "obfs")
+        "socks" -> listOf("server", "server_port", "username", "password", "detour")
+        "http" -> listOf("server", "server_port", "username", "password", "detour", "tls")
+        "ssh" -> listOf("server", "server_port", "user", "password", "detour")
+        else -> listOf("server", "server_port", "detour")
     }
-    var detourAdded = false
-    val keys = node.keys()
-    while (keys.hasNext()) {
-        val key = keys.next()
-        if (key == "type" || key == "tag" || key == "detour") continue
-        ordered.put(key, node.get(key))
-        if (!detourAdded && detour != null && key in authKeys &&
-            (key != "username" || !node.has("password"))) {
-            ordered.put("detour", detour)
-            detourAdded = true
+    val emitted = mutableSetOf("type", "tag")
+    for (key in preferred) {
+        if (key == "detour") {
+            if (detour != null) ordered.put("detour", detour)
+            emitted.add("detour")
+        } else if (node.has(key)) {
+            ordered.put(key, node.get(key))
+            emitted.add(key)
         }
     }
-    if (detour != null && !detourAdded) {
-        ordered.put("detour", detour)
-    }
+    val remaining = node.keys().asSequence().filter { it !in emitted }.sorted().toList()
+    remaining.forEach { ordered.put(it, node.get(it)) }
     return ordered
 }
 
