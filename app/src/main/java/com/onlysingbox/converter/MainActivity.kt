@@ -63,8 +63,9 @@ private fun ConverterScreen() {
             value = raw, onValueChange = { raw = it },
             label = { Text("کانفیگ‌ها؛ هر خط یک سرور") },
             supportingText = { Text("لینک‌های VLESS، VMess، Shadowsocks، Trojan، Hysteria، SOCKS و HTTP", style = MaterialTheme.typography.labelSmall) },
-            modifier = Modifier.fillMaxWidth().height(96.dp),
+            modifier = Modifier.fillMaxWidth().height(140.dp),
             textStyle = MaterialTheme.typography.bodySmall,
+            minLines = 3,
             maxLines = Int.MAX_VALUE
         )
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
