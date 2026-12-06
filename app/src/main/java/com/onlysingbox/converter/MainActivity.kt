@@ -80,7 +80,7 @@ private fun ConverterScreen() {
                 Text("پاک‌کردن خروجی")
             }
         }
-        Text("Upstream برای Detour", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
+        Text("Upstream (HTTP / SOCKS) برای Detour", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
             if (upstreamType == "http") Button(onClick = { }) { Text("HTTP") }
             else OutlinedButton(onClick = { upstreamType = "http"; upstreamHost = "104.129.203.85"; upstreamPort = "9480" }) { Text("HTTP") }
