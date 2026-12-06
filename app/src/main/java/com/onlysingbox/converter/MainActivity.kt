@@ -87,10 +87,34 @@ private fun ConverterScreen() {
             if (upstreamType == "socks") Button(onClick = { }) { Text("SOCKS") }
             else OutlinedButton(onClick = { upstreamType = "socks"; upstreamHost = "65.21.252.66"; upstreamPort = "10801" }) { Text("SOCKS") }
         }
-        OutlinedTextField(upstreamHost, { upstreamHost = it }, label = { Text(if (upstreamType == "http") "آدرس سرور HTTP" else "آدرس سرور SOCKS") }, modifier = Modifier.fillMaxWidth().height(50.dp), singleLine = true, textStyle = MaterialTheme.typography.bodySmall)
-        OutlinedTextField(upstreamPort, { upstreamPort = it.filter(Char::isDigit).take(5) }, label = { Text(if (upstreamType == "http") "پورت HTTP" else "پورت SOCKS") }, modifier = Modifier.fillMaxWidth().height(50.dp), singleLine = true, textStyle = MaterialTheme.typography.bodySmall)
-        OutlinedTextField(upstreamUser, { upstreamUser = it }, label = { Text("نام کاربری (اختیاری)", style = MaterialTheme.typography.labelSmall) }, modifier = Modifier.fillMaxWidth().height(50.dp), singleLine = true, textStyle = MaterialTheme.typography.bodySmall)
-        OutlinedTextField(upstreamPassword, { upstreamPassword = it }, label = { Text("رمز عبور (اختیاری)", style = MaterialTheme.typography.labelSmall) }, modifier = Modifier.fillMaxWidth().height(50.dp), singleLine = true, textStyle = MaterialTheme.typography.bodySmall)
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+            OutlinedTextField(
+                value = upstreamHost, onValueChange = { upstreamHost = it },
+                label = { Text(if (upstreamType == "http") "سرور HTTP" else "سرور SOCKS", style = MaterialTheme.typography.labelSmall) },
+                modifier = Modifier.weight(1f).height(50.dp), singleLine = true,
+                textStyle = MaterialTheme.typography.bodySmall
+            )
+            OutlinedTextField(
+                value = upstreamPort, onValueChange = { upstreamPort = it.filter(Char::isDigit).take(5) },
+                label = { Text("پورت", style = MaterialTheme.typography.labelSmall) },
+                modifier = Modifier.weight(1f).height(50.dp), singleLine = true,
+                textStyle = MaterialTheme.typography.bodySmall
+            )
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+            OutlinedTextField(
+                value = upstreamUser, onValueChange = { upstreamUser = it },
+                label = { Text("نام کاربری", style = MaterialTheme.typography.labelSmall) },
+                modifier = Modifier.weight(1f).height(50.dp), singleLine = true,
+                textStyle = MaterialTheme.typography.bodySmall
+            )
+            OutlinedTextField(
+                value = upstreamPassword, onValueChange = { upstreamPassword = it },
+                label = { Text("رمز عبور", style = MaterialTheme.typography.labelSmall) },
+                modifier = Modifier.weight(1f).height(50.dp), singleLine = true,
+                textStyle = MaterialTheme.typography.bodySmall
+            )
+        }
         if (upstreamType == "socks") {
             Box {
                 OutlinedButton(onClick = { versionExpanded = true }) { Text("Version: $upstreamVersion  ▾") }
