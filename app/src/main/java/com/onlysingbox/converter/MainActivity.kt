@@ -55,8 +55,8 @@ private fun ConverterScreen() {
         Text("OnlySingBoxConverter", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
         Text("تبدیل کانفیگ به فرمت Sing-box، بدون اسکن یا اتصال", style = MaterialTheme.typography.bodySmall)
         OutlinedTextField(
-            value = prefix, onValueChange = { prefix = it.lowercase().filter(Char::isLetterOrDigit).take(8) },
-            label = { Text("پیشوند نام سرورها (مثلاً uk)") }, modifier = Modifier.fillMaxWidth().height(50.dp), singleLine = true,
+            value = prefix, onValueChange = { prefix = it },
+            label = { Text("نام کشور و پرچم (مثلاً France 🇫🇷)") }, modifier = Modifier.fillMaxWidth().height(50.dp), singleLine = true,
             textStyle = MaterialTheme.typography.bodySmall
         )
         OutlinedTextField(
@@ -84,7 +84,8 @@ private fun ConverterScreen() {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
             Button(onClick = {
             try {
-                require(prefix.isNotBlank()) { "پیشوند نام‌گذاری را وارد کنید." }
+                val countryLabel = parseCountryLabel(prefix)
+                require(countryLabel.name.isNotBlank()) { "نام کشور را همراه یا بدون پرچم وارد کنید." }
                 val lines = raw.lines().map(String::trim).filter(String::isNotBlank)
                 require(lines.isNotEmpty()) { "حداقل یک کانفیگ وارد کنید." }
                 val nodes = lines.map(::parseNode)
@@ -102,7 +103,7 @@ private fun ConverterScreen() {
                 val existingTags = (0 until outbounds.length()).mapNotNull { outbounds.optJSONObject(it)?.optString("tag") }.toMutableSet()
                 val tags = mutableListOf<String>()
                 nodes.forEachIndexed { i, node ->
-                    val tag = prefix + (i + 1).toString().padStart(2, '0')
+                    val tag = countryLabel.name + (i + 1).toString().padStart(2, '0') + countryLabel.flag
                     require(tag !in existingTags) { "تگ تکراری در JSON پایه: $tag" }
                     val orderedNode = orderNodeFields(node, tag, "http-upstream")
                     outbounds.put(orderedNode)
@@ -140,6 +141,16 @@ private fun ConverterScreen() {
             }
         }
     }
+}
+
+private data class CountryLabel(val name: String, val flag: String)
+
+private fun parseCountryLabel(input: String): CountryLabel {
+    val clean = input.trim()
+    val flagMatch = Regex("([\\\\uD83C][\\\\uDDE6-\\\\uDDFF]{2})$").find(clean)
+    val flag = flagMatch?.value.orEmpty()
+    val countryName = if (flagMatch != null) clean.substring(0, flagMatch.range.first).trimEnd() else clean
+    return CountryLabel(countryName, flag)
 }
 
 private fun starterConfig(): JSONObject = JSONObject(
