@@ -15,6 +15,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import org.json.JSONArray
 import org.json.JSONObject
 import java.net.URI
@@ -48,20 +49,23 @@ private fun ConverterScreen() {
     }
 
     Column(
-        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp)
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(12.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp)
     ) {
-        Text("OnlySingBoxConverter", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
-        Text("تبدیل کانفیگ به فرمت Sing-box، بدون اسکن یا اتصال")
+        Text("OnlySingBoxConverter", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+        Text("تبدیل کانفیگ به فرمت Sing-box، بدون اسکن یا اتصال", style = MaterialTheme.typography.bodySmall)
         OutlinedTextField(
             value = prefix, onValueChange = { prefix = it.lowercase().filter(Char::isLetterOrDigit).take(8) },
-            label = { Text("پیشوند نام سرورها (مثلاً uk)") }, modifier = Modifier.fillMaxWidth(), singleLine = true
+            label = { Text("پیشوند نام سرورها (مثلاً uk)") }, modifier = Modifier.fillMaxWidth().height(50.dp), singleLine = true,
+            textStyle = MaterialTheme.typography.bodySmall
         )
         OutlinedTextField(
             value = raw, onValueChange = { raw = it },
             label = { Text("کانفیگ‌ها؛ هر خط یک سرور") },
-            supportingText = { Text("لینک‌های VLESS، VMess، Shadowsocks، Trojan، Hysteria، SOCKS و HTTP") },
-            modifier = Modifier.fillMaxWidth().heightIn(min = 140.dp)
+            supportingText = { Text("لینک‌های VLESS، VMess، Shadowsocks، Trojan، Hysteria، SOCKS و HTTP", style = MaterialTheme.typography.labelSmall) },
+            modifier = Modifier.fillMaxWidth().height(96.dp),
+            textStyle = MaterialTheme.typography.bodySmall,
+            maxLines = Int.MAX_VALUE
         )
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Button(onClick = { raw = ""; status = "ورودی سرورها پاک شد." }, modifier = Modifier.weight(1f)) {
@@ -71,11 +75,11 @@ private fun ConverterScreen() {
                 Text("پاک‌کردن خروجی")
             }
         }
-        Text("HTTP upstream برای Detour", fontWeight = FontWeight.SemiBold)
-        OutlinedTextField(upstreamHost, { upstreamHost = it }, label = { Text("آدرس سرور HTTP") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
-        OutlinedTextField(upstreamPort, { upstreamPort = it.filter(Char::isDigit).take(5) }, label = { Text("پورت HTTP") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
-        OutlinedTextField(upstreamUser, { upstreamUser = it }, label = { Text("نام کاربری (اختیاری)") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
-        OutlinedTextField(upstreamPassword, { upstreamPassword = it }, label = { Text("رمز عبور (اختیاری)") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+        Text("HTTP upstream برای Detour", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
+        OutlinedTextField(upstreamHost, { upstreamHost = it }, label = { Text("آدرس سرور HTTP") }, modifier = Modifier.fillMaxWidth().height(50.dp), singleLine = true, textStyle = MaterialTheme.typography.bodySmall)
+        OutlinedTextField(upstreamPort, { upstreamPort = it.filter(Char::isDigit).take(5) }, label = { Text("پورت HTTP") }, modifier = Modifier.fillMaxWidth().height(50.dp), singleLine = true, textStyle = MaterialTheme.typography.bodySmall)
+        OutlinedTextField(upstreamUser, { upstreamUser = it }, label = { Text("نام کاربری (اختیاری)") }, modifier = Modifier.fillMaxWidth().height(50.dp), singleLine = true, textStyle = MaterialTheme.typography.bodySmall)
+        OutlinedTextField(upstreamPassword, { upstreamPassword = it }, label = { Text("رمز عبور (اختیاری)") }, modifier = Modifier.fillMaxWidth().height(50.dp), singleLine = true, textStyle = MaterialTheme.typography.bodySmall)
         Button(onClick = {
             try {
                 require(prefix.isNotBlank()) { "پیشوند نام‌گذاری را وارد کنید." }
@@ -113,7 +117,18 @@ private fun ConverterScreen() {
                 status = "خطا: ${e.message ?: "ورودی نامعتبر"}"
             }
         }, modifier = Modifier.fillMaxWidth()) { Text("تبدیل به Sing-box") }
-        Text(status, color = MaterialTheme.colorScheme.primary)
+        Text(status, color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.bodySmall)
+        Card(modifier = Modifier.fillMaxWidth().height(190.dp)) {
+            Box(
+                Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(8.dp)
+            ) {
+                if (output.isBlank()) {
+                    Text("خروجی JSON پس از تبدیل اینجا نمایش داده می‌شود.", style = MaterialTheme.typography.bodySmall)
+                } else {
+                    Text(output, fontSize = 10.sp, lineHeight = 12.sp)
+                }
+            }
+        }
         Button(onClick = {
             if (output.isNotBlank()) {
                 val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
