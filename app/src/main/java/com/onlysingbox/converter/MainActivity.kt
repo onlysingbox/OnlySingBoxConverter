@@ -112,9 +112,8 @@ private fun ConverterScreen() {
                 nodes.forEachIndexed { i, node ->
                     val tag = prefix + (i + 1).toString().padStart(2, '0')
                     require(tag !in existingTags) { "تگ تکراری در JSON پایه: $tag" }
-                    node.put("tag", tag)
-                    if (detour.isNotBlank()) node.put("detour", detour.trim())
-                    outbounds.put(node)
+                    val orderedNode = orderNodeFields(node, tag, detour.trim().takeIf { detour.isNotBlank() })
+                    outbounds.put(orderedNode)
                     existingTags.add(tag)
                     tags.add(tag)
                 }
@@ -159,6 +158,38 @@ private fun upsertGroup(arr: JSONArray, type: String, tag: String, members: List
     }
     val idx = (0 until arr.length()).firstOrNull { arr.optJSONObject(it)?.optString("tag") == tag }
     if (idx == null) arr.put(group) else arr.put(idx, group)
+}
+
+private fun orderNodeFields(node: JSONObject, tag: String, detour: String?): JSONObject {
+    val ordered = JSONObject()
+    val type = node.optString("type")
+    ordered.put("type", type)
+    ordered.put("tag", tag)
+
+    val authKeys = when (type) {
+        "vless", "vmess" -> listOf("uuid")
+        "shadowsocks", "trojan", "hysteria2" -> listOf("password")
+        "hysteria" -> listOf("auth_str")
+        "socks", "http" -> listOf("username", "password")
+        "ssh" -> listOf("user", "password")
+        else -> emptyList()
+    }
+    var detourAdded = false
+    val keys = node.keys()
+    while (keys.hasNext()) {
+        val key = keys.next()
+        if (key == "type" || key == "tag" || key == "detour") continue
+        ordered.put(key, node.get(key))
+        if (!detourAdded && detour != null && key in authKeys &&
+            (key != "username" || !node.has("password"))) {
+            ordered.put("detour", detour)
+            detourAdded = true
+        }
+    }
+    if (detour != null && !detourAdded) {
+        ordered.put("detour", detour)
+    }
+    return ordered
 }
 
 private fun parseNode(link: String): JSONObject {
