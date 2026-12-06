@@ -81,7 +81,8 @@ private fun ConverterScreen() {
         OutlinedTextField(upstreamPort, { upstreamPort = it.filter(Char::isDigit).take(5) }, label = { Text("پورت HTTP") }, modifier = Modifier.fillMaxWidth().height(50.dp), singleLine = true, textStyle = MaterialTheme.typography.bodySmall)
         OutlinedTextField(upstreamUser, { upstreamUser = it }, label = { Text("نام کاربری (اختیاری)") }, modifier = Modifier.fillMaxWidth().height(50.dp), singleLine = true, textStyle = MaterialTheme.typography.bodySmall)
         OutlinedTextField(upstreamPassword, { upstreamPassword = it }, label = { Text("رمز عبور (اختیاری)") }, modifier = Modifier.fillMaxWidth().height(50.dp), singleLine = true, textStyle = MaterialTheme.typography.bodySmall)
-        Button(onClick = {
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+            Button(onClick = {
             try {
                 require(prefix.isNotBlank()) { "پیشوند نام‌گذاری را وارد کنید." }
                 val lines = raw.lines().map(String::trim).filter(String::isNotBlank)
@@ -117,7 +118,15 @@ private fun ConverterScreen() {
             } catch (e: Exception) {
                 status = "خطا: ${e.message ?: "ورودی نامعتبر"}"
             }
-        }, modifier = Modifier.fillMaxWidth()) { Text("تبدیل به Sing-box") }
+        }, modifier = Modifier.weight(1f)) { Text("تبدیل به سینگ باکس") }
+            OutlinedButton(onClick = {
+                if (output.isNotBlank()) {
+                    val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                    clipboard.setPrimaryClip(ClipData.newPlainText("Sing-box JSON", output))
+                    status = "JSON کپی شد."
+                } else status = "ابتدا تبدیل را انجام دهید."
+            }, modifier = Modifier.weight(1f)) { Text("کپی خروجی") }
+        }
         Text(status, color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.bodySmall)
         Card(modifier = Modifier.fillMaxWidth().height(190.dp)) {
             Box(
@@ -130,13 +139,6 @@ private fun ConverterScreen() {
                 }
             }
         }
-        Button(onClick = {
-            if (output.isNotBlank()) {
-                val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                clipboard.setPrimaryClip(ClipData.newPlainText("Sing-box JSON", output))
-                status = "JSON کپی شد."
-            } else status = "ابتدا تبدیل را انجام دهید."
-        }, modifier = Modifier.fillMaxWidth()) { Text("کپی کل خروجی") }
     }
 }
 
