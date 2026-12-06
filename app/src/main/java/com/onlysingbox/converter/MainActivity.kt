@@ -36,7 +36,7 @@ private fun ConverterScreen() {
     var raw by remember { mutableStateOf(prefs.getString("raw", "") ?: "") }
     var output by remember { mutableStateOf("") }
     var status by remember { mutableStateOf("کانفیگ‌ها را وارد کنید؛ برنامه به سرورها متصل نمی‌شود.") }
-    var upstreamHost by remember { mutableStateOf(prefs.getString("upstreamHost", "104.129.203.85") ?: "104.129.203.85") }
+    var upstreamHost by remember { mutableStateOf(prefs.getString("upstreamHost", null)?.takeIf { it.isNotBlank() } ?: "104.129.203.85") }
     var upstreamPort by remember { mutableStateOf(prefs.getString("upstreamPort", "9480") ?: "9480") }
     var upstreamUser by remember { mutableStateOf(prefs.getString("upstreamUser", "") ?: "") }
     var upstreamPassword by remember { mutableStateOf(prefs.getString("upstreamPassword", "") ?: "") }
