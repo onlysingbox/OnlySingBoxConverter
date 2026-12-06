@@ -32,8 +32,8 @@ jobs:
           test -n "$SIGNING_KEY_BASE64" || { echo "Missing SIGNING_KEY_BASE64 repository secret"; exit 1; }
           test -n "$SIGNING_STORE_PASSWORD" || { echo "Missing SIGNING_STORE_PASSWORD repository secret"; exit 1; }
           test -n "$SIGNING_KEY_ALIAS" || { echo "Missing SIGNING_KEY_ALIAS repository secret"; exit 1; }
-          printf '%s' "$SIGNING_KEY_BASE64" | tr -d '\r\n ' | base64 --decode > app/release-keystore.jks
-          test -s app/release-keystore.jks
+          printf '%s' "$SIGNING_KEY_BASE64" | tr -d '\r\n\t ' | base64 --ignore-garbage --decode > app/release-keystore.jks
+          test -s app/release-keystore.jks || { echo "Decoded signing key is empty"; exit 1; }
           keytool -list -keystore app/release-keystore.jks -storepass "$SIGNING_STORE_PASSWORD" -alias "$SIGNING_KEY_ALIAS" > /dev/null
           echo "Release signing key validated."
 
