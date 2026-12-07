@@ -15,3 +15,5 @@ The app does not connect to, scan, or test imported servers.
 
 ## Build
 Open this repository in Android Studio or run the included Gradle wrapper workflow after the Android project files are added.
+
+Launcher icon updated in version 1.1.2 using the provided wolf artwork.
