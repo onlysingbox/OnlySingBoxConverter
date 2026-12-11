@@ -7,6 +7,8 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.background
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
@@ -28,7 +30,12 @@ import java.util.Base64
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        setContent { MaterialTheme { ConverterScreen() } }
+        setContent {
+            MaterialTheme(colorScheme = lightColorScheme(
+                primary = Color(0xFF176B87), secondary = Color(0xFFB85C38), tertiary = Color(0xFF6C63A8),
+                background = Color(0xFFF4F1EA), surface = Color(0xFFFFFBF5)
+            )) { ConverterScreen() }
+        }
     }
 }
 
@@ -61,23 +68,20 @@ private fun ConverterScreen() {
     }
 
     Column(
-        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(12.dp),
+        Modifier.fillMaxSize().background(Color(0xFFF4F1EA)).verticalScroll(rememberScrollState()).padding(12.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp)
     ) {
-        Column(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalAlignment = androidx.compose.ui.Alignment.End,
-            verticalArrangement = Arrangement.spacedBy(2.dp)
-        ) {
-            Text("OnlySingBoxConverter", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, textAlign = TextAlign.End)
-            Text("تبدیل کانفیگ به فرمت Sing-box", style = MaterialTheme.typography.bodySmall, textAlign = TextAlign.End)
-            Text("بدون اسکن یا اتصال به سرورها", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.End)
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+            Text("Only Singbox Converter", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = Color(0xFF174C5B))
+            Text("تبدیل کانفیگ به سینگ‌باکس", style = MaterialTheme.typography.bodySmall, color = Color(0xFF76533E), textAlign = TextAlign.End)
         }
-        OutlinedTextField(
-            value = prefix, onValueChange = { prefix = it },
-            label = { Text("نام کشور و پرچم (مثلاً France 🇫🇷)") }, modifier = Modifier.fillMaxWidth().height(50.dp), singleLine = true,
-            textStyle = MaterialTheme.typography.bodySmall
-        )
+        Card(modifier = Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = Color(0xFFFFE8CC)), elevation = CardDefaults.cardElevation(2.dp)) {
+            OutlinedTextField(
+                value = prefix, onValueChange = { prefix = it },
+                label = { Text("نام کشور و پرچم (مثلاً France 🇫🇷)") }, modifier = Modifier.fillMaxWidth().padding(6.dp).height(54.dp), singleLine = true,
+                textStyle = MaterialTheme.typography.bodySmall
+            )
+        }
         Card(
             modifier = Modifier.fillMaxWidth(),
             colors = CardDefaults.cardColors(containerColor = Color(0xFFE3F2FD)),
@@ -109,16 +113,16 @@ private fun ConverterScreen() {
         }
         Card(
             modifier = Modifier.fillMaxWidth(),
-            colors = CardDefaults.cardColors(containerColor = Color(0xFFF3E5F5)),
+            colors = CardDefaults.cardColors(containerColor = Color(0xFFEDE7F6)),
             elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
         ) {
         Column(modifier = Modifier.fillMaxWidth().padding(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Text("Upstream (HTTP / SOCKS) برای Detour", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-            if (upstreamType == "http") Button(onClick = { }) { Text("HTTP") }
-            else OutlinedButton(onClick = { upstreamType = "http"; upstreamHost = "104.129.203.85"; upstreamPort = "9480" }) { Text("HTTP") }
-            if (upstreamType == "socks") Button(onClick = { }) { Text("SOCKS") }
-            else OutlinedButton(onClick = { upstreamType = "socks"; upstreamHost = "65.21.252.66"; upstreamPort = "10801" }) { Text("SOCKS") }
+            if (upstreamType == "http") Button(onClick = { }, modifier = Modifier.height(34.dp), contentPadding = PaddingValues(horizontal = 16.dp, vertical = 0.dp), shape = RoundedCornerShape(50)) { Text("HTTP", fontSize = 12.sp, fontWeight = FontWeight.Bold) }
+            else OutlinedButton(onClick = { upstreamType = "http"; upstreamHost = "104.129.203.85"; upstreamPort = "9480" }, modifier = Modifier.height(34.dp), contentPadding = PaddingValues(horizontal = 16.dp, vertical = 0.dp), shape = RoundedCornerShape(50)) { Text("HTTP", fontSize = 12.sp) }
+            if (upstreamType == "socks") Button(onClick = { }, modifier = Modifier.height(34.dp), contentPadding = PaddingValues(horizontal = 16.dp, vertical = 0.dp), shape = RoundedCornerShape(50)) { Text("SOCKS", fontSize = 12.sp, fontWeight = FontWeight.Bold) }
+            else OutlinedButton(onClick = { upstreamType = "socks"; upstreamHost = "65.21.252.66"; upstreamPort = "10801" }, modifier = Modifier.height(34.dp), contentPadding = PaddingValues(horizontal = 16.dp, vertical = 0.dp), shape = RoundedCornerShape(50)) { Text("SOCKS", fontSize = 12.sp) }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
             OutlinedTextField(
@@ -149,41 +153,20 @@ private fun ConverterScreen() {
             )
         }
         if (upstreamType == "http") {
-            Row(
-                modifier = Modifier.fillMaxWidth().height(38.dp),
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-                verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
-            ) {
-                Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically, modifier = Modifier.weight(0.85f)) {
-                    Text("TLS", style = MaterialTheme.typography.labelSmall)
-                    Spacer(Modifier.width(3.dp))
-                    Switch(
-                        checked = upstreamTls,
-                        onCheckedChange = { upstreamTls = it },
-                        modifier = Modifier.graphicsLayer(scaleX = 0.72f, scaleY = 0.72f)
-                    )
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically, modifier = Modifier.weight(0.82f)) {
+                    Text("TLS", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = if (upstreamTls) Color(0xFF087E65) else Color(0xFF455A64))
+                    Switch(checked = upstreamTls, onCheckedChange = { upstreamTls = it }, modifier = Modifier.graphicsLayer(scaleX = 0.68f, scaleY = 0.68f))
                 }
-                Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically, modifier = Modifier.weight(1.15f)) {
-                    Text("Insecure", style = MaterialTheme.typography.labelSmall)
-                    Spacer(Modifier.width(2.dp))
-                    Switch(
-                        checked = upstreamInsecure,
-                        onCheckedChange = { upstreamInsecure = it },
-                        enabled = upstreamTls,
-                        modifier = Modifier.graphicsLayer(scaleX = 0.72f, scaleY = 0.72f)
-                    )
-                }
+                OutlinedTextField(value = upstreamSni, onValueChange = { upstreamSni = it },
+                    label = { Text("Server Name (SNI)", style = MaterialTheme.typography.labelSmall) },
+                    placeholder = { Text("shaparak.ir", style = MaterialTheme.typography.labelSmall) },
+                    modifier = Modifier.weight(1.55f).height(54.dp), singleLine = true, textStyle = MaterialTheme.typography.bodySmall)
             }
-            if (upstreamTls) {
-                OutlinedTextField(
-                    value = upstreamSni,
-                    onValueChange = { upstreamSni = it },
-                    label = { Text("SNI (اختیاری)", style = MaterialTheme.typography.labelSmall) },
-                    placeholder = { Text("خالی = TLS بدون SNI", style = MaterialTheme.typography.labelSmall) },
-                    modifier = Modifier.fillMaxWidth().height(48.dp),
-                    singleLine = true,
-                    textStyle = MaterialTheme.typography.bodySmall
-                )
+            Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                Text("Insecure", fontSize = 13.sp, fontWeight = FontWeight.Medium)
+                Switch(checked = upstreamInsecure, onCheckedChange = { upstreamInsecure = it }, enabled = upstreamTls,
+                    modifier = Modifier.graphicsLayer(scaleX = 0.70f, scaleY = 0.70f))
             }
         }
         if (upstreamType == "socks") {
@@ -238,10 +221,8 @@ private fun ConverterScreen() {
                         .put("password", upstreamPassword)
                         .put("tls", JSONObject()
                             .put("enabled", upstreamTls)
-                            .also { tls ->
-                                if (upstreamTls && upstreamSni.isNotBlank()) tls.put("server_name", upstreamSni.trim())
-                                tls.put("insecure", upstreamTls && upstreamInsecure)
-                            })
+                            .put("server_name", if (upstreamTls) upstreamSni.trim() else "")
+                            .put("insecure", upstreamTls && upstreamInsecure))
                 }
                 outbounds.put(upstreamIndex, upstream)
                 val existingTags = (0 until outbounds.length()).mapNotNull { outbounds.optJSONObject(it)?.optString("tag") }.toMutableSet()
@@ -275,7 +256,7 @@ private fun ConverterScreen() {
         Text(status, color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.bodySmall)
         Card(
             modifier = Modifier.fillMaxWidth().height(190.dp),
-            colors = CardDefaults.cardColors(containerColor = Color(0xFFE8F5E9)),
+            colors = CardDefaults.cardColors(containerColor = Color(0xFFE1F3EC)),
             elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
         ) {
             Column(modifier = Modifier.fillMaxSize().padding(horizontal = 8.dp, vertical = 4.dp)) {
