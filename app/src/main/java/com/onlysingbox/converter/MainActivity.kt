@@ -468,7 +468,8 @@ private fun parseNode(link: String): JSONObject {
     when (scheme) {
         "vless" -> {
             obj.put("type", "vless").put("uuid", user).put("packet_encoding", "xudp")
-            if (query["flow"].orEmpty().isNotBlank()) obj.put("flow", query["flow"])
+            // Always retain the flow key; use an empty string when the source link has no flow.
+            obj.put("flow", query["flow"].orEmpty())
             addTransport(obj, query)
             addTls(obj, query)
         }
