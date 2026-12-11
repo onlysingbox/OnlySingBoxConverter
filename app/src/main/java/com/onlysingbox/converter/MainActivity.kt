@@ -55,7 +55,9 @@ private fun ConverterScreen() {
         prefs.edit().putString("prefix", prefix).putString("raw", raw)
             .putString("upstreamHost", upstreamHost).putString("upstreamPort", upstreamPort)
             .putString("upstreamUser", upstreamUser).putString("upstreamPassword", upstreamPassword)
-            .putString("upstreamType", upstreamType).putString("upstreamVersion", upstreamVersion)\n            .putBoolean("upstreamTls", upstreamTls).putBoolean("upstreamInsecure", upstreamInsecure)\n            .putString("upstreamSni", upstreamSni).apply()
+            .putString("upstreamType", upstreamType).putString("upstreamVersion", upstreamVersion)
+            .putBoolean("upstreamTls", upstreamTls).putBoolean("upstreamInsecure", upstreamInsecure)
+            .putString("upstreamSni", upstreamSni).apply()
     }
 
     Column(
