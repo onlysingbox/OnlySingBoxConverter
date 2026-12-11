@@ -551,7 +551,9 @@ private fun parseVmess(link: String): JSONObject {
     if (v.optString("tls") == "tls") {
         val tls = JSONObject().put("enabled", true)
             .put("server_name", v.optString("sni", v.optString("host", "")))
-        tls.put("utls", JSONObject().put("enabled", true).put("fingerprint", v.optString("fp", "")))
+        if (v.has("fp")) {
+            tls.put("utls", JSONObject().put("enabled", true).put("fingerprint", v.optString("fp", "")))
+        }
         obj.put("tls", tls)
     }
     obj.put("packet_encoding", v.optString("packet_encoding", v.optString("packetEncoding", "")))
@@ -576,14 +578,17 @@ private fun addTransport(obj: JSONObject, q: Map<String, String>) {
 
 private fun addTls(obj: JSONObject, q: Map<String, String>, force: Boolean = false) {
     val security = q["security"].orEmpty()
-    if (!force && security != "tls" && q["tls"] != "1" && q["fp"].isNullOrBlank() && q["pbk"].isNullOrBlank()) return
+    val realityActive = security == "reality" || !q["pbk"].isNullOrBlank()
+    if (!force && security != "tls" && q["tls"] != "1" && !realityActive && q["fp"].isNullOrBlank()) return
     val tls = JSONObject().put("enabled", true)
     val sni = q["sni"] ?: q["serverName"].orEmpty()
     tls.put("server_name", sni)
-    if (!q["pbk"].isNullOrBlank()) {
-        // Reality requires uTLS. Preserve an input fingerprint; otherwise keep its value empty.
+    if (realityActive) {
+        // Reality is active: retain its structure even when an individual value is missing.
         tls.put("utls", JSONObject().put("enabled", true).put("fingerprint", q["fp"].orEmpty()))
-        tls.put("reality", JSONObject().put("enabled", true).put("public_key", q["pbk"]).put("short_id", q["sid"].orEmpty()))
+        tls.put("reality", JSONObject().put("enabled", true)
+            .put("public_key", q["pbk"].orEmpty())
+            .put("short_id", q["sid"].orEmpty()))
     } else if (!q["fp"].isNullOrBlank()) {
         tls.put("utls", JSONObject().put("enabled", true).put("fingerprint", q["fp"]))
     }
