@@ -582,7 +582,7 @@ private fun addTls(obj: JSONObject, q: Map<String, String>, force: Boolean = fal
     val sni = q["sni"] ?: q["serverName"]
     if (!sni.isNullOrBlank()) tls.put("server_name", sni)
     if (!q["pbk"].isNullOrBlank()) {
-        // Reality requires uTLS. Keep fingerprint unspecified so sing-box can use its own default.
+        // Reality requires uTLS. Leave fingerprint unspecified instead of forcing chrome.
         tls.put("utls", JSONObject().put("enabled", true))
         tls.put("reality", JSONObject().put("enabled", true).put("public_key", q["pbk"]).put("short_id", q["sid"].orEmpty()))
     } else if (!q["fp"].isNullOrBlank()) {
