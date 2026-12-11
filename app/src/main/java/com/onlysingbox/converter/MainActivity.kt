@@ -582,8 +582,8 @@ private fun addTls(obj: JSONObject, q: Map<String, String>, force: Boolean = fal
     val sni = q["sni"] ?: q["serverName"]
     if (!sni.isNullOrBlank()) tls.put("server_name", sni)
     if (!q["pbk"].isNullOrBlank()) {
-        // Reality requires uTLS. Leave fingerprint unspecified instead of forcing chrome.
-        tls.put("utls", JSONObject().put("enabled", true))
+        // Reality requires uTLS. Preserve an input fingerprint; otherwise keep its value empty.
+        tls.put("utls", JSONObject().put("enabled", true).put("fingerprint", q["fp"].orEmpty()))
         tls.put("reality", JSONObject().put("enabled", true).put("public_key", q["pbk"]).put("short_id", q["sid"].orEmpty()))
     } else if (!q["fp"].isNullOrBlank()) {
         tls.put("utls", JSONObject().put("enabled", true).put("fingerprint", q["fp"]))
