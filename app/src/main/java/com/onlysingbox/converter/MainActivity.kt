@@ -485,25 +485,18 @@ private fun parseNode(link: String): JSONObject {
             addTls(obj, query, force = true)
         }
         "hysteria" -> {
-            obj.put("type", "hysteria")
-            if (user.isNotBlank()) obj.put("auth_str", user) else if (pass.isNotBlank()) obj.put("auth_str", pass)
+            obj.put("type", "hysteria").put("auth_str", user.ifBlank { pass })
             addTls(obj, query, force = true)
         }
         "socks", "socks5" -> {
-            obj.put("type", "socks")
-            if (user.isNotBlank()) obj.put("username", user)
-            if (pass.isNotBlank()) obj.put("password", pass)
+            obj.put("type", "socks").put("username", user).put("password", pass)
         }
         "http", "https" -> {
-            obj.put("type", "http")
-            if (user.isNotBlank()) obj.put("username", user)
-            if (pass.isNotBlank()) obj.put("password", pass)
+            obj.put("type", "http").put("username", user).put("password", pass)
             if (scheme == "https") addTls(obj, query, force = true)
         }
         "ssh" -> {
-            obj.put("type", "ssh")
-            if (user.isNotBlank()) obj.put("user", user)
-            if (pass.isNotBlank()) obj.put("password", pass)
+            obj.put("type", "ssh").put("user", user).put("password", pass)
         }
         else -> throw IllegalArgumentException("پروتکل پشتیبانی‌نشده: $scheme")
     }
@@ -549,30 +542,34 @@ private fun parseVmess(link: String): JSONObject {
         .put("security", v.optString("scy", "auto"))
     val net = v.optString("net", "tcp").lowercase()
     when (net) {
-        "ws" -> obj.put("transport", JSONObject().put("type", "ws").put("path", v.optString("path", "/"))
-            .also { t -> if (v.optString("host").isNotBlank()) t.put("headers", JSONObject().put("Host", v.optString("host"))) })
-        "grpc" -> obj.put("transport", JSONObject().put("type", "grpc").put("service_name", v.optString("path")))
-        "http" -> obj.put("transport", JSONObject().put("type", "http").put("path", JSONArray().put(v.optString("path", "/"))))
+        "ws" -> obj.put("transport", JSONObject().put("type", "ws").put("path", v.optString("path", ""))
+            .put("headers", JSONObject().put("Host", v.optString("host", ""))))
+        "grpc" -> obj.put("transport", JSONObject().put("type", "grpc").put("service_name", v.optString("path", "")))
+        "http" -> obj.put("transport", JSONObject().put("type", "http").put("path", JSONArray().put(v.optString("path", ""))))
     }
+    // Emit TLS only when it is active in the source VMess profile.
     if (v.optString("tls") == "tls") {
-        obj.put("tls", JSONObject().put("enabled", true)
-            .also { if (v.optString("sni", v.optString("host")).isNotBlank()) it.put("server_name", v.optString("sni", v.optString("host"))) })
+        val tls = JSONObject().put("enabled", true)
+            .put("server_name", v.optString("sni", v.optString("host", "")))
+        tls.put("utls", JSONObject().put("enabled", true).put("fingerprint", v.optString("fp", "")))
+        obj.put("tls", tls)
     }
+    obj.put("packet_encoding", v.optString("packet_encoding", v.optString("packetEncoding", "")))
     return obj
 }
 
 private fun addTransport(obj: JSONObject, q: Map<String, String>) {
     val type = (q["type"] ?: q["network"] ?: "tcp").lowercase()
+    // TCP is the default; do not create an inactive transport object.
     if (type == "tcp") return
     val transport = JSONObject().put("type", type)
     when (type) {
         "ws", "httpupgrade" -> {
-            transport.put("path", q["path"] ?: "/")
-            val host = q["host"]
-            if (!host.isNullOrBlank()) transport.put("headers", JSONObject().put("Host", host))
+            transport.put("path", q["path"].orEmpty())
+            transport.put("headers", JSONObject().put("Host", q["host"].orEmpty()))
         }
-        "grpc" -> transport.put("service_name", q["serviceName"] ?: q["service_name"] ?: "")
-        "http" -> transport.put("path", JSONArray().put(q["path"] ?: "/"))
+        "grpc" -> transport.put("service_name", q["serviceName"] ?: q["service_name"].orEmpty())
+        "http" -> transport.put("path", JSONArray().put(q["path"].orEmpty()))
     }
     obj.put("transport", transport)
 }
@@ -581,8 +578,8 @@ private fun addTls(obj: JSONObject, q: Map<String, String>, force: Boolean = fal
     val security = q["security"].orEmpty()
     if (!force && security != "tls" && q["tls"] != "1" && q["fp"].isNullOrBlank() && q["pbk"].isNullOrBlank()) return
     val tls = JSONObject().put("enabled", true)
-    val sni = q["sni"] ?: q["serverName"]
-    if (!sni.isNullOrBlank()) tls.put("server_name", sni)
+    val sni = q["sni"] ?: q["serverName"].orEmpty()
+    tls.put("server_name", sni)
     if (!q["pbk"].isNullOrBlank()) {
         // Reality requires uTLS. Preserve an input fingerprint; otherwise keep its value empty.
         tls.put("utls", JSONObject().put("enabled", true).put("fingerprint", q["fp"].orEmpty()))
