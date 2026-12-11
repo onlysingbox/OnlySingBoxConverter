@@ -12,6 +12,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -43,13 +44,16 @@ private fun ConverterScreen() {
     var upstreamPassword by remember { mutableStateOf(prefs.getString("upstreamPassword", "") ?: "") }
     var upstreamType by remember { mutableStateOf(prefs.getString("upstreamType", "http") ?: "http") }
     var upstreamVersion by remember { mutableStateOf(prefs.getString("upstreamVersion", "5") ?: "5") }
+    var upstreamTls by remember { mutableStateOf(prefs.getBoolean("upstreamTls", false)) }
+    var upstreamInsecure by remember { mutableStateOf(prefs.getBoolean("upstreamInsecure", false)) }
+    var upstreamSni by remember { mutableStateOf(prefs.getString("upstreamSni", "") ?: "") }
     var versionExpanded by remember { mutableStateOf(false) }
 
-    LaunchedEffect(prefix, raw, upstreamHost, upstreamPort, upstreamUser, upstreamPassword, upstreamType, upstreamVersion) {
+    LaunchedEffect(prefix, raw, upstreamHost, upstreamPort, upstreamUser, upstreamPassword, upstreamType, upstreamVersion, upstreamTls, upstreamInsecure, upstreamSni) {
         prefs.edit().putString("prefix", prefix).putString("raw", raw)
             .putString("upstreamHost", upstreamHost).putString("upstreamPort", upstreamPort)
             .putString("upstreamUser", upstreamUser).putString("upstreamPassword", upstreamPassword)
-            .putString("upstreamType", upstreamType).putString("upstreamVersion", upstreamVersion).apply()
+            .putString("upstreamType", upstreamType).putString("upstreamVersion", upstreamVersion)\n            .putBoolean("upstreamTls", upstreamTls).putBoolean("upstreamInsecure", upstreamInsecure)\n            .putString("upstreamSni", upstreamSni).apply()
     }
 
     Column(
@@ -115,6 +119,44 @@ private fun ConverterScreen() {
                 textStyle = MaterialTheme.typography.bodySmall
             )
         }
+        if (upstreamType == "http") {
+            Row(
+                modifier = Modifier.fillMaxWidth().height(38.dp),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
+            ) {
+                Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically, modifier = Modifier.weight(0.85f)) {
+                    Text("TLS", style = MaterialTheme.typography.labelSmall)
+                    Spacer(Modifier.width(3.dp))
+                    Switch(
+                        checked = upstreamTls,
+                        onCheckedChange = { upstreamTls = it },
+                        modifier = Modifier.graphicsLayer(scaleX = 0.72f, scaleY = 0.72f)
+                    )
+                }
+                Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically, modifier = Modifier.weight(1.15f)) {
+                    Text("Insecure", style = MaterialTheme.typography.labelSmall)
+                    Spacer(Modifier.width(2.dp))
+                    Switch(
+                        checked = upstreamInsecure,
+                        onCheckedChange = { upstreamInsecure = it },
+                        enabled = upstreamTls,
+                        modifier = Modifier.graphicsLayer(scaleX = 0.72f, scaleY = 0.72f)
+                    )
+                }
+            }
+            if (upstreamTls) {
+                OutlinedTextField(
+                    value = upstreamSni,
+                    onValueChange = { upstreamSni = it },
+                    label = { Text("SNI (اختیاری)", style = MaterialTheme.typography.labelSmall) },
+                    placeholder = { Text("خالی = TLS بدون SNI", style = MaterialTheme.typography.labelSmall) },
+                    modifier = Modifier.fillMaxWidth().height(48.dp),
+                    singleLine = true,
+                    textStyle = MaterialTheme.typography.bodySmall
+                )
+            }
+        }
         if (upstreamType == "socks") {
             Box {
                 OutlinedButton(onClick = { versionExpanded = true }) { Text("Version: $upstreamVersion  ▾") }
@@ -163,7 +205,12 @@ private fun ConverterScreen() {
                         .put("server_port", p)
                         .put("username", upstreamUser)
                         .put("password", upstreamPassword)
-                        .put("tls", JSONObject().put("enabled", false).put("server_name", "").put("insecure", false))
+                        .put("tls", JSONObject()
+                            .put("enabled", upstreamTls)
+                            .also { tls ->
+                                if (upstreamTls && upstreamSni.isNotBlank()) tls.put("server_name", upstreamSni.trim())
+                                tls.put("insecure", upstreamTls && upstreamInsecure)
+                            })
                 }
                 outbounds.put(upstreamIndex, upstream)
                 val existingTags = (0 until outbounds.length()).mapNotNull { outbounds.optJSONObject(it)?.optString("tag") }.toMutableSet()
