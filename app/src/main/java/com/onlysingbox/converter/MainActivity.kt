@@ -67,22 +67,28 @@ private fun ConverterScreen() {
             label = { Text("نام کشور و پرچم (مثلاً France 🇫🇷)") }, modifier = Modifier.fillMaxWidth().height(50.dp), singleLine = true,
             textStyle = MaterialTheme.typography.bodySmall
         )
-        OutlinedTextField(
-            value = raw, onValueChange = { raw = it },
-            label = { Text("کانفیگ‌ها؛ هر خط یک سرور") },
-            supportingText = { Text("لینک‌های VLESS، VMess، Shadowsocks، Trojan، Hysteria، SOCKS و HTTP", style = MaterialTheme.typography.labelSmall) },
-            modifier = Modifier.fillMaxWidth().height(140.dp),
-            textStyle = MaterialTheme.typography.bodySmall,
-            minLines = 3,
-            maxLines = Int.MAX_VALUE
-        )
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Button(onClick = { raw = ""; status = "ورودی سرورها پاک شد." }, modifier = Modifier.weight(1f)) {
-                Text("پاک‌کردن سرورهای اولیه")
+        Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
+            ) {
+                Text("ورودی سرورها", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold)
+                TextButton(
+                    onClick = { raw = ""; status = "ورودی سرورها پاک شد." },
+                    modifier = Modifier.height(28.dp),
+                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp)
+                ) { Text("پاک‌کردن", fontSize = 11.sp) }
             }
-            OutlinedButton(onClick = { output = ""; status = "خروجی پاک شد." }, modifier = Modifier.weight(1f)) {
-                Text("پاک‌کردن خروجی")
-            }
+            OutlinedTextField(
+                value = raw, onValueChange = { raw = it },
+                label = { Text("کانفیگ‌ها؛ هر خط یک سرور") },
+                supportingText = { Text("لینک‌های VLESS، VMess، Shadowsocks، Trojan، Hysteria، SOCKS و HTTP", style = MaterialTheme.typography.labelSmall) },
+                modifier = Modifier.fillMaxWidth().height(140.dp),
+                textStyle = MaterialTheme.typography.bodySmall,
+                minLines = 3,
+                maxLines = Int.MAX_VALUE
+            )
         }
         Text("Upstream (HTTP / SOCKS) برای Detour", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
@@ -243,13 +249,27 @@ private fun ConverterScreen() {
         }
         Text(status, color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.bodySmall)
         Card(modifier = Modifier.fillMaxWidth().height(190.dp)) {
-            Box(
-                Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(8.dp)
-            ) {
-                if (output.isBlank()) {
-                    Text("خروجی JSON پس از تبدیل اینجا نمایش داده می‌شود.", style = MaterialTheme.typography.bodySmall)
-                } else {
-                    Text(output, fontSize = 10.sp, lineHeight = 12.sp)
+            Column(modifier = Modifier.fillMaxSize().padding(horizontal = 8.dp, vertical = 4.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
+                ) {
+                    Text("خروجی JSON", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold)
+                    TextButton(
+                        onClick = { output = ""; status = "خروجی پاک شد." },
+                        modifier = Modifier.height(28.dp),
+                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp)
+                    ) { Text("پاک‌کردن", fontSize = 11.sp) }
+                }
+                Box(
+                    Modifier.fillMaxWidth().weight(1f).verticalScroll(rememberScrollState()).padding(bottom = 4.dp)
+                ) {
+                    if (output.isBlank()) {
+                        Text("خروجی JSON پس از تبدیل اینجا نمایش داده می‌شود.", style = MaterialTheme.typography.bodySmall)
+                    } else {
+                        Text(output, fontSize = 10.sp, lineHeight = 12.sp)
+                    }
                 }
             }
         }
