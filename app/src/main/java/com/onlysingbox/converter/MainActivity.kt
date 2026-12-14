@@ -124,12 +124,16 @@ private fun ConverterScreen() {
                 value = upstreamHost, onValueChange = { upstreamHost = it },
                 label = { Text("سرور HTTP", style = MaterialTheme.typography.labelSmall) },
                 modifier = Modifier.weight(1f).height(50.dp), singleLine = true,
+                shape = RoundedCornerShape(28.dp),
+                colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = Color(0xFF1976D2), unfocusedBorderColor = Color(0xFF64B5F6), focusedContainerColor = Color(0xFFE3F2FD), unfocusedContainerColor = Color(0xFFF1F8FF)),
                 textStyle = MaterialTheme.typography.bodySmall
             )
             OutlinedTextField(
                 value = upstreamPort, onValueChange = { upstreamPort = it.filter(Char::isDigit).take(5) },
                 label = { Text("پورت", style = MaterialTheme.typography.labelSmall) },
                 modifier = Modifier.weight(1f).height(50.dp), singleLine = true,
+                shape = RoundedCornerShape(28.dp),
+                colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = Color(0xFF00897B), unfocusedBorderColor = Color(0xFF4DB6AC), focusedContainerColor = Color(0xFFE0F2F1), unfocusedContainerColor = Color(0xFFF1FAF8)),
                 textStyle = MaterialTheme.typography.bodySmall
             )
         }
@@ -138,12 +142,16 @@ private fun ConverterScreen() {
                 value = upstreamUser, onValueChange = { upstreamUser = it },
                 label = { Text("نام کاربری", style = MaterialTheme.typography.labelSmall) },
                 modifier = Modifier.weight(1f).height(50.dp), singleLine = true,
+                shape = RoundedCornerShape(28.dp),
+                colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = Color(0xFF7E57C2), unfocusedBorderColor = Color(0xFF9575CD), focusedContainerColor = Color(0xFFEDE7F6), unfocusedContainerColor = Color(0xFFF7F3FC)),
                 textStyle = MaterialTheme.typography.bodySmall
             )
             OutlinedTextField(
                 value = upstreamPassword, onValueChange = { upstreamPassword = it },
                 label = { Text("رمز عبور", style = MaterialTheme.typography.labelSmall) },
                 modifier = Modifier.weight(1f).height(50.dp), singleLine = true,
+                shape = RoundedCornerShape(28.dp),
+                colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = Color(0xFFEF6C00), unfocusedBorderColor = Color(0xFFFFB74D), focusedContainerColor = Color(0xFFFFF3E0), unfocusedContainerColor = Color(0xFFFFF8EE)),
                 textStyle = MaterialTheme.typography.bodySmall
             )
         }
@@ -155,7 +163,10 @@ private fun ConverterScreen() {
                 OutlinedTextField(value = upstreamSni, onValueChange = { upstreamSni = it },
                     label = { Text("Server Name (SNI)", style = MaterialTheme.typography.labelSmall) },
                     placeholder = { Text("shaparak.ir", style = MaterialTheme.typography.labelSmall) },
-                    modifier = Modifier.weight(1.55f).height(54.dp), singleLine = true, textStyle = MaterialTheme.typography.bodySmall)
+                    modifier = Modifier.weight(1.55f).height(54.dp), singleLine = true,
+                    shape = RoundedCornerShape(28.dp),
+                    colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = Color(0xFFC2185B), unfocusedBorderColor = Color(0xFFF06292), focusedContainerColor = Color(0xFFFCE4EC), unfocusedContainerColor = Color(0xFFFFF1F5)),
+                    textStyle = MaterialTheme.typography.bodySmall)
             }
             Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
                 Text("Insecure", fontSize = 13.sp, fontWeight = FontWeight.Medium)
@@ -390,7 +401,7 @@ private fun orderNodeFields(node: JSONObject, tag: String, detour: String?): JSO
     ordered.put("tag", tag)
     val preferred = when (type) {
         "vless" -> listOf("server", "server_port", "uuid", "detour", "flow", "packet_encoding", "tls", "transport")
-        "vmess" -> listOf("server", "server_port", "uuid", "detour", "security", "alter_id", "tls", "transport", "packet_encoding")
+        "vmess" -> listOf("server", "server_port", "uuid", "detour", "security", "packet_encoding", "alter_id", "tls", "transport")
         "shadowsocks" -> listOf("server", "server_port", "method", "password", "detour", "plugin", "plugin_opts")
         "trojan", "hysteria2" -> listOf("server", "server_port", "password", "detour", "tls", "transport", "obfs", "multiplex")
         "hysteria" -> listOf("server", "server_port", "auth_str", "detour", "tls", "obfs")
