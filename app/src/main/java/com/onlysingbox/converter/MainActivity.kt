@@ -190,10 +190,20 @@ private fun ConverterScreen() {
             try {
                 val countryLabel = parseCountryLabel(prefix)
                 require(countryLabel.name.isNotBlank()) { "نام کشور را همراه یا بدون پرچم وارد کنید." }
-                val lines = raw.lines().map(String::trim).filter(String::isNotBlank)
-                require(lines.isNotEmpty()) { "حداقل یک کانفیگ وارد کنید." }
-                val nodes = lines.map(::parseNode)
+                val parsed = parseInput(raw)
+                val nodes = parsed.outbounds
+                val endpoints = parsed.endpoints
                 val root = starterConfig()
+                if (endpoints.isNotEmpty()) {
+                    require(nodes.isEmpty()) { "کانفیگ WireGuard یا OpenVPN را جدا از لینک‌های پروکسی تبدیل کنید." }
+                    require(endpoints.size == 1) { "هر بار فقط یک Endpoint وارد کنید؛ Endpoint در sing-box استاندارد عضو گروه selector/urltest نیست." }
+                    val endpointTag = countryLabel.name.trimEnd() + "01" + countryLabel.flag
+                    endpoints.single().put("tag", endpointTag)
+                    root.put("endpoints", JSONArray().put(endpoints.single()))
+                    root.getJSONObject("route").put("final", endpointTag)
+                    output = root.toString(2)
+                    status = "تبدیل انجام شد: 1 Endpoint"
+                } else {
                 val outbounds = root.getJSONArray("outbounds")
                 val p = upstreamPort.toIntOrNull()
                 require(p != null && p in 1..65535) { "پورت Upstream نامعتبر است." }
@@ -242,6 +252,7 @@ private fun ConverterScreen() {
                 route.put("final", "proxy")
                 output = root.toString(2)
                 status = "تبدیل انجام شد: ${nodes.size} سرور"
+                }
             } catch (e: Exception) {
                 status = "خطا: ${e.message ?: "ورودی نامعتبر"}"
             }
@@ -448,12 +459,175 @@ private fun orderNodeFields(node: JSONObject, tag: String, detour: String?): JSO
     return ordered
 }
 
+
+private data class ParsedInput(val outbounds: List<JSONObject>, val endpoints: List<JSONObject>)
+private fun parseInput(raw: String): ParsedInput {
+    val clean = raw.trim()
+    require(clean.isNotBlank()) { "حداقل یک کانفیگ وارد کنید." }
+    if (clean.contains("[Interface]", true) && clean.contains("[Peer]", true))
+        return ParsedInput(emptyList(), listOf(parseWireGuardConfig(clean)))
+    if (clean.contains("<ca>", true) || (clean.lineSequence().any { it.trim().equals("client", true) } &&
+        clean.lineSequence().any { it.trim().startsWith("remote ", true) }))
+        return ParsedInput(emptyList(), listOf(parseOpenVpnConfig(clean)))
+    return ParsedInput(clean.lines().map(String::trim).filter(String::isNotBlank).map(::parseNode), emptyList())
+}
+private fun parseBoolean(value: Any?): Boolean = when (value) {
+    is Boolean -> value
+    is Number -> value.toInt() != 0
+    null -> false
+    else -> value.toString().equals("true", true) || value.toString() == "1" || value.toString().equals("yes", true)
+}
+private fun splitValues(value: String) = JSONArray(value.split(',', ';', ' ').map(String::trim).filter(String::isNotBlank))
+private fun parseHostPort(value: String): Pair<String, Int> {
+    val uri = URI("udp://" + value.trim())
+    val host = uri.host ?: throw IllegalArgumentException("آدرس Endpoint نامعتبر است: " + value)
+    val port = uri.port
+    require(port in 1..65535) { "پورت Endpoint نامعتبر است: " + value }
+    return host to port
+}
+private fun parseWireGuardConfig(text: String): JSONObject {
+    val sections = mutableListOf<MutableMap<String, String>>()
+    var current: MutableMap<String, String>? = null
+    text.lineSequence().forEach { rawLine ->
+        val line = rawLine.substringBefore('#').substringBefore(';').trim()
+        if (line.isBlank()) return@forEach
+        if (line.startsWith("[") && line.endsWith("]")) {
+            current = linkedMapOf()
+            sections.add(current!!)
+        } else {
+            val target = current ?: return@forEach
+            val split = line.indexOf('=')
+            if (split > 0) target[line.substring(0, split).trim().lowercase()] = line.substring(split + 1).trim()
+        }
+    }
+    val iface = sections.firstOrNull() ?: throw IllegalArgumentException("بخش [Interface] پیدا نشد.")
+    val privateKey = iface["privatekey"].orEmpty()
+    val address = iface["address"].orEmpty()
+    require(privateKey.isNotBlank() && address.isNotBlank()) { "PrivateKey و Address در [Interface] الزامی هستند." }
+    require(iface["dns"].isNullOrBlank()) { "DNS در قالب اصلی برنامه تغییر نمی‌کند؛ DNS را جداگانه تنظیم کنید." }
+    val peers = JSONArray()
+    sections.drop(1).forEach { section ->
+        val publicKey = section["publickey"].orEmpty()
+        val endpointValue = section["endpoint"].orEmpty()
+        val allowed = section["allowedips"].orEmpty()
+        require(publicKey.isNotBlank() && endpointValue.isNotBlank() && allowed.isNotBlank()) {
+            "هر [Peer] باید PublicKey، Endpoint و AllowedIPs داشته باشد."
+        }
+        val (host, port) = parseHostPort(endpointValue)
+        val peer = JSONObject().put("address", host).put("port", port)
+            .put("public_key", publicKey).put("allowed_ips", splitValues(allowed))
+        section["presharedkey"]?.takeIf { it.isNotBlank() }?.let { peer.put("pre_shared_key", it) }
+        section["persistentkeepalive"]?.toIntOrNull()?.let { peer.put("persistent_keepalive_interval", it) }
+        peers.put(peer)
+    }
+    require(peers.length() > 0) { "هیچ Peer معتبری پیدا نشد." }
+    val endpoint = JSONObject().put("type", "wireguard").put("address", splitValues(address))
+        .put("private_key", privateKey).put("peers", peers)
+    iface["listenport"]?.toIntOrNull()?.let { endpoint.put("listen_port", it) }
+    iface["mtu"]?.toIntOrNull()?.let { endpoint.put("mtu", it) }
+    return endpoint
+}
+private fun inlineBlock(text: String, name: String): String? {
+    val escaped = Regex.escape(name)
+    return Regex("(?is)<" + escaped + ">\\s*(.*?)\\s*</" + escaped + ">").find(text)?.groupValues?.get(1)?.trim()
+}
+private fun directive(text: String, name: String): List<List<String>> =
+    text.lineSequence().map { it.trim() }.filter { it.isNotBlank() && !it.startsWith("#") && !it.startsWith(";") }
+        .mapNotNull { line ->
+            val parts = line.split(Regex("\\s+"))
+            if (parts.firstOrNull()?.equals(name, true) == true) parts.drop(1) else null
+        }.toList()
+private fun parseOpenVpnConfig(text: String): JSONObject {
+    require(directive(text, "secret").isEmpty() && inlineBlock(text, "secret") == null) {
+        "OpenVPN static-key در این نسخه پشتیبانی نمی‌شود."
+    }
+    val remotes = directive(text, "remote")
+    require(remotes.isNotEmpty()) { "دستور remote در فایل OpenVPN موجود نیست." }
+    val proto = directive(text, "proto").firstOrNull()?.firstOrNull()?.lowercase().orEmpty()
+    val network = if (proto.startsWith("tcp")) "tcp" else "udp"
+    val servers = JSONArray()
+    remotes.forEach { args ->
+        val host = args.getOrNull(0).orEmpty()
+        val port = args.getOrNull(1)?.toIntOrNull() ?: 1194
+        require(host.isNotBlank() && port in 1..65535) { "دستور remote نامعتبر است." }
+        servers.put(JSONObject().put("server", host).put("server_port", port).put("network", network))
+    }
+    val endpoint = JSONObject().put("type", "openvpn-client").put("mode", "tls")
+    if (servers.length() == 1) endpoint.put("server", servers.getJSONObject(0).getString("server"))
+        .put("server_port", servers.getJSONObject(0).getInt("server_port")).put("network", network)
+    else {
+        endpoint.put("servers", servers)
+        if (directive(text, "remote-random").isNotEmpty()) endpoint.put("remote_random", true)
+    }
+    val auth = directive(text, "auth-user-pass").firstOrNull()
+    require(auth == null || auth.isEmpty()) { "فایل OpenVPN به فایل جداگانه نام کاربری/رمز اشاره می‌کند؛ مسیر آن قابل استخراج نیست." }
+    val tls = JSONObject()
+    val ca = inlineBlock(text, "ca")
+    val caPath = directive(text, "ca").firstOrNull()?.firstOrNull()
+    require(!ca.isNullOrBlank() || !caPath.isNullOrBlank()) { "گواهی CA در فایل OpenVPN موجود نیست." }
+    if (!ca.isNullOrBlank()) tls.put("certificate", JSONArray().put(ca)) else tls.put("certificate_path", caPath)
+    inlineBlock(text, "cert")?.let { tls.put("client_certificate", JSONArray().put(it)) }
+    directive(text, "cert").firstOrNull()?.firstOrNull()?.let { if (!tls.has("client_certificate")) tls.put("client_certificate_path", it) }
+    inlineBlock(text, "key")?.let { tls.put("client_key", JSONArray().put(it)) }
+    directive(text, "key").firstOrNull()?.firstOrNull()?.let { if (!tls.has("client_key")) tls.put("client_key_path", it) }
+    require(tls.has("client_certificate") == tls.has("client_key") &&
+        tls.has("client_certificate_path") == tls.has("client_key_path")) {
+        "گواهی کلاینت و کلید خصوصی OpenVPN باید هر دو با هم ارائه شوند."
+    }
+    directive(text, "verify-x509-name").firstOrNull()?.let { a ->
+        if (a.isNotEmpty()) tls.put("server_name", a[0])
+        if (a.size > 1) tls.put("server_name_type", a[1].lowercase())
+    }
+    directive(text, "remote-cert-tls").firstOrNull()?.firstOrNull()?.let { tls.put("remote_certificate_tls", it) }
+    directive(text, "tls-version-min").firstOrNull()?.firstOrNull()?.let { tls.put("version_min", it) }
+    directive(text, "tls-version-max").firstOrNull()?.firstOrNull()?.let { tls.put("version_max", it) }
+    directive(text, "tls-cipher").firstOrNull()?.firstOrNull()?.let { tls.put("cipher", it) }
+    directive(text, "tls-groups").firstOrNull()?.firstOrNull()?.let { tls.put("groups", it) }
+    val ta = inlineBlock(text, "tls-auth")
+    val tc = inlineBlock(text, "tls-crypt")
+    val tc2 = inlineBlock(text, "tls-crypt-v2")
+    val wrapType = when { ta != null -> "tls_auth"; tc != null -> "tls_crypt"; tc2 != null -> "tls_crypt_v2"; else -> null }
+    if (wrapType != null) {
+        val key = ta ?: tc ?: tc2!!
+        val wrap = JSONObject().put("type", wrapType).put("key", JSONArray().put(key))
+        directive(text, "key-direction").firstOrNull()?.firstOrNull()?.let { wrap.put("direction", it) }
+        tls.put("control_wrap", wrap)
+    }
+    endpoint.put("tls", tls)
+    directive(text, "data-ciphers").firstOrNull()?.firstOrNull()?.let { endpoint.put("data_ciphers", splitValues(it)) }
+    directive(text, "data-ciphers-fallback").firstOrNull()?.firstOrNull()?.let { endpoint.put("data_ciphers_fallback", it) }
+    directive(text, "auth").firstOrNull()?.firstOrNull()?.let { endpoint.put("auth", it) }
+    directive(text, "ping").firstOrNull()?.firstOrNull()?.let { endpoint.put("ping_interval", it + "s") }
+    directive(text, "ping-restart").firstOrNull()?.firstOrNull()?.let { endpoint.put("ping_restart", it + "s") }
+    directive(text, "reneg-sec").firstOrNull()?.firstOrNull()?.let { endpoint.put("renegotiate_interval", it + "s") }
+    directive(text, "mssfix").firstOrNull()?.firstOrNull()?.toIntOrNull()?.let { endpoint.put("mss_fix", it) }
+    directive(text, "fragment").firstOrNull()?.firstOrNull()?.toIntOrNull()?.let { endpoint.put("fragment", it) }
+    directive(text, "tun-mtu").firstOrNull()?.firstOrNull()?.toIntOrNull()?.let { endpoint.put("mtu", it) }
+    if (directive(text, "route-nopull").isNotEmpty()) endpoint.put("route_no_pull", true)
+    if (directive(text, "redirect-gateway").isNotEmpty()) {
+        endpoint.put("redirect_gateway", true)
+        val flags = directive(text, "redirect-gateway").firstOrNull().orEmpty()
+        if (flags.isNotEmpty()) endpoint.put("redirect_gateway_flags", JSONArray(flags))
+    }
+    val routes = directive(text, "route").mapNotNull { a ->
+        val dest = a.getOrNull(0) ?: return@mapNotNull null
+        val mask = a.getOrNull(1)
+        if (mask == null) dest else {
+            val octets = mask.split('.').mapNotNull(String::toIntOrNull)
+            if (octets.size != 4) dest else dest + "/" + octets.sumOf { Integer.bitCount(it.coerceIn(0, 255)) }
+        }
+    }
+    if (routes.isNotEmpty()) endpoint.put("routes", JSONArray(routes))
+    return endpoint
+}
+
 private fun parseNode(link: String): JSONObject {
     val clean = link.trim()
     val scheme = clean.substringBefore("://", "").lowercase()
     require(scheme.isNotBlank()) { "پروتکل نامشخص است." }
     if (scheme == "vmess") return parseVmess(clean)
     if (scheme == "ss" || scheme == "shadowsocks") return parseShadowsocks(clean)
+    if (scheme == "wireguard" || scheme == "wg") return parseWireGuardUri(clean)
 
     val uri = URI(clean)
     val host = uri.host ?: throw IllegalArgumentException("آدرس سرور قابل تشخیص نیست: $scheme")
@@ -490,8 +664,16 @@ private fun parseNode(link: String): JSONObject {
             obj.put("type", "hysteria").put("auth_str", user.ifBlank { pass })
             addTls(obj, query, force = true)
         }
-        "socks", "socks5" -> {
-            obj.put("type", "socks").put("username", user).put("password", pass)
+        "socks", "socks5", "socks4", "socks4a" -> {
+            val version = when (scheme) {
+                "socks4" -> "4"
+                "socks4a" -> "4a"
+                "socks5" -> "5"
+                else -> query["version"] ?: "5"
+            }
+            obj.put("type", "socks").put("version", version)
+            if (user.isNotBlank()) obj.put("username", user)
+            if (pass.isNotBlank() && version == "5") obj.put("password", pass)
         }
         "http", "https" -> {
             obj.put("type", "http").put("username", user).put("password", pass)
@@ -503,6 +685,37 @@ private fun parseNode(link: String): JSONObject {
         else -> throw IllegalArgumentException("پروتکل پشتیبانی‌نشده: $scheme")
     }
     return obj
+}
+
+
+private fun parseWireGuardUri(link: String): JSONObject {
+    val uri = URI(link)
+    val q = query(uri.rawQuery).mapKeys { it.key.lowercase() }
+    val privateKey = uri.rawUserInfo?.let(::decode)?.substringBefore(':').orEmpty()
+        .ifBlank { q["privatekey"] ?: q["private_key"].orEmpty() }
+    val publicKey = q["publickey"] ?: q["public_key"].orEmpty()
+    val host = uri.host ?: q["endpoint"]?.let { parseHostPort(it).first }.orEmpty()
+    val port = if (uri.port > 0) uri.port else q["port"]?.toIntOrNull() ?: 51820
+    val address = q["address"] ?: q["local_address"].orEmpty()
+    val allowed = q["allowedips"] ?: q["allowed_ips"].orEmpty()
+    require(privateKey.isNotBlank() && publicKey.isNotBlank() && host.isNotBlank() &&
+        port in 1..65535 && address.isNotBlank() && allowed.isNotBlank()) {
+        "لینک WireGuard باید PrivateKey، PublicKey، Endpoint، Address و AllowedIPs داشته باشد."
+    }
+    require(q["dns"].isNullOrBlank()) { "DNS در قالب اصلی برنامه تغییر نمی‌کند؛ آن را جداگانه تنظیم کنید." }
+    val peer = JSONObject().put("address", host).put("port", port)
+        .put("public_key", publicKey).put("allowed_ips", splitValues(allowed))
+    (q["presharedkey"] ?: q["pre_shared_key"])?.takeIf { it.isNotBlank() }?.let { peer.put("pre_shared_key", it) }
+    (q["keepalive"] ?: q["persistent_keepalive_interval"])?.toIntOrNull()?.let { peer.put("persistent_keepalive_interval", it) }
+    q["reserved"]?.let { v ->
+        val bytes = v.split(',', ';').mapNotNull { it.trim().toIntOrNull() }
+        if (bytes.isNotEmpty()) peer.put("reserved", JSONArray(bytes))
+    }
+    val endpoint = JSONObject().put("type", "wireguard").put("address", splitValues(address))
+        .put("private_key", privateKey).put("peers", JSONArray().put(peer))
+    q["mtu"]?.toIntOrNull()?.let { endpoint.put("mtu", it) }
+    q["listenport"]?.toIntOrNull()?.let { endpoint.put("listen_port", it) }
+    return endpoint
 }
 
 private fun parseShadowsocks(link: String): JSONObject {
