@@ -147,7 +147,6 @@ private fun ConverterScreen() {
                 textStyle = MaterialTheme.typography.bodySmall
             )
         }
-        {
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
                 Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically, modifier = Modifier.weight(0.82f)) {
                     Text("TLS", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = if (upstreamTls) Color(0xFF087E65) else Color(0xFF455A64))
@@ -163,7 +162,6 @@ private fun ConverterScreen() {
                 Switch(checked = upstreamInsecure, onCheckedChange = { upstreamInsecure = it }, enabled = upstreamTls,
                     modifier = Modifier.graphicsLayer(scaleX = 0.70f, scaleY = 0.70f))
             }
-        }
         }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
