@@ -550,7 +550,8 @@ private fun parseOpenVpnConfig(text: String): JSONObject {
     }
     val endpoint = JSONObject().put("type", "openvpn-client").put("mode", "tls")
     if (servers.length() == 1) endpoint.put("server", servers.getJSONObject(0).getString("server"))
-        .put("server_port", servers.getJSONObject(0).getInt("server_port")).put("network", network)
+        .put("server_port", servers.getJSONObject(0).getInt("server_port"))
+        .put("network", servers.getJSONObject(0).optString("network", network))
     else {
         endpoint.put("servers", servers)
         if (directive(text, "remote-random").isNotEmpty()) endpoint.put("remote_random", true)
@@ -712,8 +713,9 @@ private fun parseWireGuardUri(link: String): JSONObject {
     val privateKey = uri.rawUserInfo?.let(::decode)?.substringBefore(':').orEmpty()
         .ifBlank { q["privatekey"] ?: q["private_key"].orEmpty() }
     val publicKey = q["publickey"] ?: q["public_key"].orEmpty()
-    val host = uri.host ?: q["endpoint"]?.let { parseHostPort(it).first }.orEmpty()
-    val port = if (uri.port > 0) uri.port else q["port"]?.toIntOrNull() ?: 51820
+    val endpointFromQuery = q["endpoint"]?.let(::parseHostPort)
+    val host = uri.host ?: endpointFromQuery?.first.orEmpty()
+    val port = if (uri.port > 0) uri.port else q["port"]?.toIntOrNull() ?: endpointFromQuery?.second ?: 51820
     val address = q["address"] ?: q["local_address"].orEmpty()
     val allowed = q["allowedips"] ?: q["allowed_ips"].orEmpty()
     require(privateKey.isNotBlank() && publicKey.isNotBlank() && host.isNotBlank() &&
