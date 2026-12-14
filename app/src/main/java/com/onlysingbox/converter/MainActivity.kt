@@ -75,11 +75,11 @@ private fun ConverterScreen() {
             Text("Only Singbox Converter", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = Color(0xFF174C5B))
             Text("تبدیل کانفیگ به سینگ‌باکس", style = MaterialTheme.typography.bodySmall, color = Color(0xFF76533E), textAlign = TextAlign.End)
         }
-        Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(28.dp), colors = CardDefaults.cardColors(containerColor = Color(0xFFE8E1FF)), elevation = CardDefaults.cardElevation(2.dp)) {
+        Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(28.dp), colors = CardDefaults.cardColors(containerColor = Color(0xFFD6EEFF)), elevation = CardDefaults.cardElevation(2.dp)) {
             OutlinedTextField(
                 value = prefix, onValueChange = { prefix = it },
-                label = { Text("نام کشور و پرچم (مثلاً France 🇫🇷)", color = Color(0xFF5E35B1)) }, modifier = Modifier.fillMaxWidth().padding(6.dp).height(54.dp), singleLine = true,
-                shape = RoundedCornerShape(28.dp), colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = Color(0xFF7E57C2), unfocusedBorderColor = Color(0xFFB39DDB), focusedContainerColor = Color(0xFFF3EFFF), unfocusedContainerColor = Color(0xFFF8F5FF)), 
+                label = { Text("نام کشور و پرچم", color = Color(0xFF0277BD)) }, modifier = Modifier.fillMaxWidth().padding(6.dp).height(54.dp), singleLine = true,
+                shape = RoundedCornerShape(28.dp), colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = Color(0xFF0288D1), unfocusedBorderColor = Color(0xFF64B5F6), focusedContainerColor = Color(0xFFE1F5FE), unfocusedContainerColor = Color(0xFFF1FAFF)), 
                 textStyle = MaterialTheme.typography.bodySmall
             )
         }
@@ -240,7 +240,7 @@ private fun ConverterScreen() {
         Card(
             modifier = Modifier.fillMaxWidth().height(190.dp),
             shape = RoundedCornerShape(28.dp),
-            colors = CardDefaults.cardColors(containerColor = Color(0xFFDDF5E8)),
+            colors = CardDefaults.cardColors(containerColor = Color(0xFFDDF3F5)),
             elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
         ) {
             Column(modifier = Modifier.fillMaxSize().padding(horizontal = 8.dp, vertical = 4.dp)) {
@@ -258,7 +258,7 @@ private fun ConverterScreen() {
                     ) { Text("پاک‌کردن", fontSize = 11.sp, fontWeight = FontWeight.Bold) }
                 }
                 Box(
-                    Modifier.fillMaxWidth().weight(1f).verticalScroll(rememberScrollState()).padding(bottom = 4.dp)
+                    Modifier.fillMaxWidth().weight(1f).background(Color(0xFFF1F8FF), RoundedCornerShape(28.dp)).verticalScroll(rememberScrollState()).padding(8.dp)
                 ) {
                     if (output.isBlank()) {
                         Text("خروجی JSON پس از تبدیل اینجا نمایش داده می‌شود.", style = MaterialTheme.typography.bodySmall)
