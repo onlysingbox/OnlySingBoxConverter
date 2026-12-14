@@ -33,7 +33,7 @@ class MainActivity : ComponentActivity() {
         setContent {
             MaterialTheme(colorScheme = lightColorScheme(
                 primary = Color(0xFF176B87), secondary = Color(0xFFB85C38), tertiary = Color(0xFF6C63A8),
-                background = Color(0xFFF4F1EA), surface = Color(0xFFFFFBF5)
+                background = Color(0xFFEAF2FF), surface = Color(0xFFF8FAFF)
             )) { ConverterScreen() }
         }
     }
@@ -68,23 +68,25 @@ private fun ConverterScreen() {
     }
 
     Column(
-        Modifier.fillMaxSize().background(Color(0xFFF4F1EA)).verticalScroll(rememberScrollState()).padding(12.dp),
+        Modifier.fillMaxSize().background(Color(0xFFEAF2FF)).verticalScroll(rememberScrollState()).padding(12.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp)
     ) {
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
             Text("Only Singbox Converter", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = Color(0xFF174C5B))
             Text("تبدیل کانفیگ به سینگ‌باکس", style = MaterialTheme.typography.bodySmall, color = Color(0xFF76533E), textAlign = TextAlign.End)
         }
-        Card(modifier = Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = Color(0xFFFFE8CC)), elevation = CardDefaults.cardElevation(2.dp)) {
+        Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(28.dp), colors = CardDefaults.cardColors(containerColor = Color(0xFFE8E1FF)), elevation = CardDefaults.cardElevation(2.dp)) {
             OutlinedTextField(
                 value = prefix, onValueChange = { prefix = it },
-                label = { Text("نام کشور و پرچم (مثلاً France 🇫🇷)") }, modifier = Modifier.fillMaxWidth().padding(6.dp).height(54.dp), singleLine = true,
+                label = { Text("نام کشور و پرچم (مثلاً France 🇫🇷)", color = Color(0xFF5E35B1)) }, modifier = Modifier.fillMaxWidth().padding(6.dp).height(54.dp), singleLine = true,
+                shape = RoundedCornerShape(28.dp), colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = Color(0xFF7E57C2), unfocusedBorderColor = Color(0xFFB39DDB), focusedContainerColor = Color(0xFFF3EFFF), unfocusedContainerColor = Color(0xFFF8F5FF)), 
                 textStyle = MaterialTheme.typography.bodySmall
             )
         }
         Card(
             modifier = Modifier.fillMaxWidth(),
-            colors = CardDefaults.cardColors(containerColor = Color(0xFFE3F2FD)),
+            shape = RoundedCornerShape(28.dp),
+            colors = CardDefaults.cardColors(containerColor = Color(0xFFDDF3F5)),
             elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
         ) {
         Column(modifier = Modifier.fillMaxWidth().padding(8.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -106,6 +108,8 @@ private fun ConverterScreen() {
                 label = { Text("کانفیگ‌ها؛ هر خط یک سرور") },
                 supportingText = { Text("لینک‌های VLESS، VMess، Shadowsocks، Trojan، Hysteria، SOCKS، HTTP و SSH", style = MaterialTheme.typography.labelSmall) },
                 modifier = Modifier.fillMaxWidth().height(140.dp),
+                shape = RoundedCornerShape(28.dp),
+                colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = Color(0xFF1976D2), unfocusedBorderColor = Color(0xFF64B5F6), focusedContainerColor = Color(0xFFE3F2FD), unfocusedContainerColor = Color(0xFFF1F8FF)),
                 textStyle = MaterialTheme.typography.bodySmall,
                 minLines = 3,
                 maxLines = Int.MAX_VALUE
@@ -114,6 +118,7 @@ private fun ConverterScreen() {
         }
         Card(
             modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(28.dp),
             colors = CardDefaults.cardColors(containerColor = Color(0xFFEDE7F6)),
             elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
         ) {
@@ -122,7 +127,7 @@ private fun ConverterScreen() {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
             OutlinedTextField(
                 value = upstreamHost, onValueChange = { upstreamHost = it },
-                label = { Text("سرور HTTP", style = MaterialTheme.typography.labelSmall) },
+                label = { Text("IP", style = MaterialTheme.typography.labelSmall) },
                 modifier = Modifier.weight(1f).height(50.dp), singleLine = true,
                 shape = RoundedCornerShape(28.dp),
                 colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = Color(0xFF1976D2), unfocusedBorderColor = Color(0xFF64B5F6), focusedContainerColor = Color(0xFFE3F2FD), unfocusedContainerColor = Color(0xFFF1F8FF)),
@@ -130,7 +135,7 @@ private fun ConverterScreen() {
             )
             OutlinedTextField(
                 value = upstreamPort, onValueChange = { upstreamPort = it.filter(Char::isDigit).take(5) },
-                label = { Text("پورت", style = MaterialTheme.typography.labelSmall) },
+                label = { Text("Port", style = MaterialTheme.typography.labelSmall) },
                 modifier = Modifier.weight(1f).height(50.dp), singleLine = true,
                 shape = RoundedCornerShape(28.dp),
                 colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = Color(0xFF00897B), unfocusedBorderColor = Color(0xFF4DB6AC), focusedContainerColor = Color(0xFFE0F2F1), unfocusedContainerColor = Color(0xFFF1FAF8)),
@@ -140,7 +145,7 @@ private fun ConverterScreen() {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
             OutlinedTextField(
                 value = upstreamUser, onValueChange = { upstreamUser = it },
-                label = { Text("نام کاربری", style = MaterialTheme.typography.labelSmall) },
+                label = { Text("Username", style = MaterialTheme.typography.labelSmall) },
                 modifier = Modifier.weight(1f).height(50.dp), singleLine = true,
                 shape = RoundedCornerShape(28.dp),
                 colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = Color(0xFF7E57C2), unfocusedBorderColor = Color(0xFF9575CD), focusedContainerColor = Color(0xFFEDE7F6), unfocusedContainerColor = Color(0xFFF7F3FC)),
@@ -148,7 +153,7 @@ private fun ConverterScreen() {
             )
             OutlinedTextField(
                 value = upstreamPassword, onValueChange = { upstreamPassword = it },
-                label = { Text("رمز عبور", style = MaterialTheme.typography.labelSmall) },
+                label = { Text("Password", style = MaterialTheme.typography.labelSmall) },
                 modifier = Modifier.weight(1f).height(50.dp), singleLine = true,
                 shape = RoundedCornerShape(28.dp),
                 colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = Color(0xFFEF6C00), unfocusedBorderColor = Color(0xFFFFB74D), focusedContainerColor = Color(0xFFFFF3E0), unfocusedContainerColor = Color(0xFFFFF8EE)),
@@ -234,7 +239,8 @@ private fun ConverterScreen() {
         Text(status, color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.bodySmall)
         Card(
             modifier = Modifier.fillMaxWidth().height(190.dp),
-            colors = CardDefaults.cardColors(containerColor = Color(0xFFE1F3EC)),
+            shape = RoundedCornerShape(28.dp),
+            colors = CardDefaults.cardColors(containerColor = Color(0xFFDDF5E8)),
             elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
         ) {
             Column(modifier = Modifier.fillMaxSize().padding(horizontal = 8.dp, vertical = 4.dp)) {
