@@ -548,9 +548,24 @@ private fun parseVmess(link: String): JSONObject {
         "http" -> obj.put("transport", JSONObject().put("type", "http").put("path", JSONArray().put(v.optString("path", ""))))
     }
     // Emit TLS only when it is active in the source VMess profile.
-    if (v.optString("tls") == "tls") {
+    if (v.optString("tls").equals("tls", ignoreCase = true)) {
+        // VMess TLS is active: always emit insecure. It defaults to false;
+        // accept common source spellings without silently enabling insecure TLS.
+        val insecureValue = when {
+            v.has("allowInsecure") -> v.opt("allowInsecure")
+            v.has("allow_insecure") -> v.opt("allow_insecure")
+            v.has("insecure") -> v.opt("insecure")
+            else -> false
+        }
+        val insecure = when (insecureValue) {
+            is Boolean -> insecureValue
+            is Number -> insecureValue.toInt() != 0
+            else -> insecureValue.toString().equals("true", ignoreCase = true) ||
+                insecureValue.toString() == "1"
+        }
         val tls = JSONObject().put("enabled", true)
             .put("server_name", v.optString("sni", v.optString("host", "")))
+            .put("insecure", insecure)
         if (v.has("fp")) {
             tls.put("utls", JSONObject().put("enabled", true).put("fingerprint", v.optString("fp", "")))
         }
