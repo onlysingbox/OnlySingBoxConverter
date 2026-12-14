@@ -104,7 +104,7 @@ private fun ConverterScreen() {
             OutlinedTextField(
                 value = raw, onValueChange = { raw = it },
                 label = { Text("کانفیگ‌ها؛ هر خط یک سرور") },
-                supportingText = { Text("لینک‌های VLESS، VMess، Shadowsocks، Trojan، Hysteria، SOCKS و HTTP", style = MaterialTheme.typography.labelSmall) },
+                supportingText = { Text("لینک‌های VLESS، VMess، Shadowsocks، Trojan، Hysteria، SOCKS و HTTP؛ فایل WireGuard و OpenVPN (.ovpn)", style = MaterialTheme.typography.labelSmall) },
                 modifier = Modifier.fillMaxWidth().height(140.dp),
                 textStyle = MaterialTheme.typography.bodySmall,
                 minLines = 3,
@@ -118,17 +118,11 @@ private fun ConverterScreen() {
             elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
         ) {
         Column(modifier = Modifier.fillMaxWidth().padding(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Text("Upstream (HTTP / SOCKS) برای Detour", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-            if (upstreamType == "http") Button(onClick = { }, modifier = Modifier.height(34.dp), contentPadding = PaddingValues(horizontal = 16.dp, vertical = 0.dp), shape = RoundedCornerShape(50), colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF1976D2), contentColor = Color.White)) { Text("HTTP", fontSize = 12.sp, fontWeight = FontWeight.Bold) }
-            else OutlinedButton(onClick = { upstreamType = "http"; upstreamHost = "104.129.203.85"; upstreamPort = "9480" }, modifier = Modifier.height(34.dp), contentPadding = PaddingValues(horizontal = 16.dp, vertical = 0.dp), shape = RoundedCornerShape(50), colors = ButtonDefaults.outlinedButtonColors(contentColor = Color(0xFF1976D2))) { Text("HTTP", fontSize = 12.sp) }
-            if (upstreamType == "socks") Button(onClick = { }, modifier = Modifier.height(34.dp), contentPadding = PaddingValues(horizontal = 16.dp, vertical = 0.dp), shape = RoundedCornerShape(50), colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF7B1FA2), contentColor = Color.White)) { Text("SOCKS", fontSize = 12.sp, fontWeight = FontWeight.Bold) }
-            else OutlinedButton(onClick = { upstreamType = "socks"; upstreamHost = "65.21.252.66"; upstreamPort = "10801" }, modifier = Modifier.height(34.dp), contentPadding = PaddingValues(horizontal = 16.dp, vertical = 0.dp), shape = RoundedCornerShape(50), colors = ButtonDefaults.outlinedButtonColors(contentColor = Color(0xFF7B1FA2))) { Text("SOCKS", fontSize = 12.sp) }
-        }
+        Text("Upstream (HTTP) برای Detour", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
             OutlinedTextField(
                 value = upstreamHost, onValueChange = { upstreamHost = it },
-                label = { Text(if (upstreamType == "http") "سرور HTTP" else "سرور SOCKS", style = MaterialTheme.typography.labelSmall) },
+                label = { Text("سرور HTTP", style = MaterialTheme.typography.labelSmall) },
                 modifier = Modifier.weight(1f).height(50.dp), singleLine = true,
                 textStyle = MaterialTheme.typography.bodySmall
             )
@@ -168,19 +162,6 @@ private fun ConverterScreen() {
                 Text("Insecure", fontSize = 13.sp, fontWeight = FontWeight.Medium)
                 Switch(checked = upstreamInsecure, onCheckedChange = { upstreamInsecure = it }, enabled = upstreamTls,
                     modifier = Modifier.graphicsLayer(scaleX = 0.70f, scaleY = 0.70f))
-            }
-        }
-        if (upstreamType == "socks") {
-            Box {
-                OutlinedButton(onClick = { versionExpanded = true }) { Text("Version: $upstreamVersion  ▾") }
-                DropdownMenu(expanded = versionExpanded, onDismissRequest = { versionExpanded = false }) {
-                    listOf("4a", "4", "5").forEach { version ->
-                        DropdownMenuItem(
-                            text = { Text(version) },
-                            onClick = { upstreamVersion = version; versionExpanded = false }
-                        )
-                    }
-                }
             }
         }
         }
@@ -227,33 +208,21 @@ private fun ConverterScreen() {
                 val p = upstreamPort.toIntOrNull()
                 require(p != null && p in 1..65535) { "پورت Upstream نامعتبر است." }
                 require(upstreamHost.isNotBlank()) { "آدرس سرور Upstream را وارد کنید." }
-                val upstreamTag = if (upstreamType == "socks") "socks-upstream" else "http-upstream"
+                val upstreamTag = "http-upstream"
                 val upstreamIndex = (0 until outbounds.length()).first {
-                    val tag = outbounds.optJSONObject(it)?.optString("tag")
-                    tag == "http-upstream" || tag == "socks-upstream"
+                    outbounds.optJSONObject(it)?.optString("tag") == "http-upstream"
                 }
-                val upstream = if (upstreamType == "socks") {
-                    JSONObject()
-                        .put("type", "socks")
-                        .put("tag", "socks-upstream")
-                        .put("server", upstreamHost.trim())
-                        .put("server_port", p)
-                        .put("username", upstreamUser)
-                        .put("password", upstreamPassword)
-                        .put("version", upstreamVersion)
-                } else {
-                    JSONObject()
-                        .put("type", "http")
-                        .put("tag", "http-upstream")
-                        .put("server", upstreamHost.trim())
-                        .put("server_port", p)
-                        .put("username", upstreamUser)
-                        .put("password", upstreamPassword)
-                        .put("tls", JSONObject()
-                            .put("enabled", upstreamTls)
-                            .put("server_name", if (upstreamTls) upstreamSni.trim() else "")
-                            .put("insecure", upstreamTls && upstreamInsecure))
-                }
+                val upstream = JSONObject()
+                    .put("type", "http")
+                    .put("tag", "http-upstream")
+                    .put("server", upstreamHost.trim())
+                    .put("server_port", p)
+                    .put("username", upstreamUser)
+                    .put("password", upstreamPassword)
+                    .put("tls", JSONObject()
+                        .put("enabled", upstreamTls)
+                        .put("server_name", if (upstreamTls) upstreamSni.trim() else "")
+                        .put("insecure", upstreamTls && upstreamInsecure))
                 outbounds.put(upstreamIndex, upstream)
                 val existingTags = (0 until outbounds.length()).mapNotNull { outbounds.optJSONObject(it)?.optString("tag") }.toMutableSet()
                 val tags = mutableListOf<String>()
@@ -791,7 +760,7 @@ private fun parseVmess(link: String): JSONObject {
         val tls = JSONObject().put("enabled", true)
             .put("server_name", v.optString("sni", v.optString("host", "")))
         val insecureKey = listOf("allowInsecure", "allow_insecure", "insecure").firstOrNull { v.has(it) }
-        if (insecureKey != null) tls.put("insecure", parseBoolean(v.opt(insecureKey)))
+        tls.put("insecure", if (insecureKey != null) parseBoolean(v.opt(insecureKey)) else false)
         if (v.has("fp")) {
             tls.put("utls", JSONObject().put("enabled", true).put("fingerprint", v.optString("fp", "")))
         }
@@ -826,7 +795,7 @@ private fun addTls(obj: JSONObject, q: Map<String, String>, force: Boolean = fal
     val sni = q["sni"] ?: q["serverName"].orEmpty()
     tls.put("server_name", sni)
     val insecureKey = listOf("allowInsecure", "allow_insecure", "insecure").firstOrNull { q.containsKey(it) }
-    if (insecureKey != null) tls.put("insecure", parseBoolean(q[insecureKey]))
+    tls.put("insecure", if (insecureKey != null) parseBoolean(q[insecureKey]) else false)
     if (realityActive) {
         // Reality is active: retain its structure even when an individual value is missing.
         tls.put("utls", JSONObject().put("enabled", true).put("fingerprint", q["fp"].orEmpty()))
