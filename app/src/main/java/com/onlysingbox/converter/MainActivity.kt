@@ -605,7 +605,9 @@ private fun parseOpenVpnConfig(text: String): JSONObject {
     }
     endpoint.put("tls", tls)
     directive(text, "data-ciphers").firstOrNull()?.firstOrNull()?.let { endpoint.put("data_ciphers", splitValues(it)) }
-    directive(text, "data-ciphers-fallback").firstOrNull()?.firstOrNull()?.let { endpoint.put("data_ciphers_fallback", it) }
+    val fallbackCipher = directive(text, "data-ciphers-fallback").firstOrNull()?.firstOrNull()
+        ?: directive(text, "cipher").firstOrNull()?.firstOrNull()
+    fallbackCipher?.let { endpoint.put("data_ciphers_fallback", it) }
     directive(text, "auth").firstOrNull()?.firstOrNull()?.let { endpoint.put("auth", it) }
     directive(text, "compress").firstOrNull()?.firstOrNull()?.let { endpoint.put("compression", it) }
     directive(text, "comp-lzo").firstOrNull()?.firstOrNull()?.let { endpoint.put("compression_lzo", it) }
@@ -614,9 +616,15 @@ private fun parseOpenVpnConfig(text: String): JSONObject {
     directive(text, "explicit-exit-notify").firstOrNull()?.firstOrNull()?.toIntOrNull()?.let { endpoint.put("explicit_exit_notify", it) }
     if (directive(text, "redirect-private").isNotEmpty()) endpoint.put("redirect_private", true)
     if (directive(text, "block-ipv6").isNotEmpty()) endpoint.put("block_ipv6", true)
+    directive(text, "keepalive").firstOrNull()?.let { values ->
+        values.getOrNull(0)?.toIntOrNull()?.let { endpoint.put("ping_interval", it.toString() + "s") }
+        values.getOrNull(1)?.toIntOrNull()?.let { endpoint.put("ping_restart", it.toString() + "s") }
+    }
     directive(text, "ping").firstOrNull()?.firstOrNull()?.let { endpoint.put("ping_interval", it + "s") }
     directive(text, "ping-restart").firstOrNull()?.firstOrNull()?.let { endpoint.put("ping_restart", it + "s") }
     directive(text, "reneg-sec").firstOrNull()?.firstOrNull()?.let { endpoint.put("renegotiate_interval", it + "s") }
+    directive(text, "tls-timeout").firstOrNull()?.firstOrNull()?.let { endpoint.put("tls_timeout", it + "s") }
+    directive(text, "hand-window").firstOrNull()?.firstOrNull()?.let { endpoint.put("handshake_window", it + "s") }
     directive(text, "mssfix").firstOrNull()?.firstOrNull()?.toIntOrNull()?.let { endpoint.put("mss_fix", it) }
     directive(text, "fragment").firstOrNull()?.firstOrNull()?.toIntOrNull()?.let { endpoint.put("fragment", it) }
     directive(text, "tun-mtu").firstOrNull()?.firstOrNull()?.toIntOrNull()?.let { endpoint.put("mtu", it) }
