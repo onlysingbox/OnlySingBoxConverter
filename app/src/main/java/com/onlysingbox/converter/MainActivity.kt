@@ -458,8 +458,11 @@ private fun parseInput(raw: String): ParsedInput {
         clean.lineSequence().any { it.trim().startsWith("remote ", true) }))
         return ParsedInput(emptyList(), listOf(parseOpenVpnConfig(clean)))
     val lines = clean.lines().map(String::trim).filter(String::isNotBlank)
-    if (lines.size == 1 && (lines[0].startsWith("wireguard://", true) || lines[0].startsWith("wg://", true)))
-        return ParsedInput(emptyList(), listOf(parseWireGuardUri(lines[0])))
+    val wgLines = lines.filter { it.startsWith("wireguard://", true) || it.startsWith("wg://", true) }
+    if (wgLines.isNotEmpty()) {
+        require(wgLines.size == lines.size) { "لینک‌های WireGuard را جدا از پروتکل‌های دیگر وارد کنید." }
+        return ParsedInput(emptyList(), wgLines.map(::parseWireGuardUri))
+    }
     return ParsedInput(lines.map(::parseNode), emptyList())
 }
 private fun parseBoolean(value: Any?): Boolean = when (value) {
@@ -572,6 +575,10 @@ private fun parseOpenVpnConfig(text: String): JSONObject {
         if (a.size > 1) tls.put("server_name_type", a[1].lowercase())
     }
     directive(text, "remote-cert-tls").firstOrNull()?.firstOrNull()?.let { tls.put("remote_certificate_tls", it) }
+    directive(text, "remote-cert-ku").firstOrNull()?.takeIf { it.isNotEmpty() }?.let { tls.put("remote_certificate_ku", JSONArray(it)) }
+    directive(text, "remote-cert-eku").firstOrNull()?.firstOrNull()?.let { tls.put("remote_certificate_eku", it) }
+    directive(text, "tls-cert-profile").firstOrNull()?.firstOrNull()?.let { tls.put("certificate_profile", it) }
+    directive(text, "ns-cert-type").firstOrNull()?.firstOrNull()?.let { tls.put("ns_certificate_type", it) }
     directive(text, "tls-version-min").firstOrNull()?.firstOrNull()?.let { tls.put("version_min", it) }
     directive(text, "tls-version-max").firstOrNull()?.firstOrNull()?.let { tls.put("version_max", it) }
     directive(text, "tls-cipher").firstOrNull()?.firstOrNull()?.let { tls.put("cipher", it) }
@@ -601,6 +608,13 @@ private fun parseOpenVpnConfig(text: String): JSONObject {
     directive(text, "data-ciphers").firstOrNull()?.firstOrNull()?.let { endpoint.put("data_ciphers", splitValues(it)) }
     directive(text, "data-ciphers-fallback").firstOrNull()?.firstOrNull()?.let { endpoint.put("data_ciphers_fallback", it) }
     directive(text, "auth").firstOrNull()?.firstOrNull()?.let { endpoint.put("auth", it) }
+    directive(text, "compress").firstOrNull()?.firstOrNull()?.let { endpoint.put("compression", it) }
+    directive(text, "comp-lzo").firstOrNull()?.firstOrNull()?.let { endpoint.put("compression_lzo", it) }
+    directive(text, "allow-compression").firstOrNull()?.firstOrNull()?.let { endpoint.put("allow_compression", it) }
+    directive(text, "route-metric").firstOrNull()?.firstOrNull()?.toIntOrNull()?.let { endpoint.put("route_metric", it) }
+    directive(text, "explicit-exit-notify").firstOrNull()?.firstOrNull()?.toIntOrNull()?.let { endpoint.put("explicit_exit_notify", it) }
+    if (directive(text, "redirect-private").isNotEmpty()) endpoint.put("redirect_private", true)
+    if (directive(text, "block-ipv6").isNotEmpty()) endpoint.put("block_ipv6", true)
     directive(text, "ping").firstOrNull()?.firstOrNull()?.let { endpoint.put("ping_interval", it + "s") }
     directive(text, "ping-restart").firstOrNull()?.firstOrNull()?.let { endpoint.put("ping_restart", it + "s") }
     directive(text, "reneg-sec").firstOrNull()?.firstOrNull()?.let { endpoint.put("renegotiate_interval", it + "s") }
