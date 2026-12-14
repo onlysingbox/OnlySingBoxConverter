@@ -530,13 +530,38 @@ private fun directive(text: String, name: String): List<List<String>> =
             if (parts.firstOrNull()?.equals(name, true) == true) parts.drop(1) else null
         }.toList()
 private fun parseOpenVpnConfig(text: String): JSONObject {
-    require(directive(text, "secret").isEmpty() && inlineBlock(text, "secret") == null) {
-        "OpenVPN static-key در این نسخه پشتیبانی نمی‌شود."
-    }
+    val staticKey = inlineBlock(text, "secret")
+    val staticKeyPath = directive(text, "secret").firstOrNull()?.firstOrNull()
     val remotes = directive(text, "remote")
     require(remotes.isNotEmpty()) { "دستور remote در فایل OpenVPN موجود نیست." }
     val proto = directive(text, "proto").firstOrNull()?.firstOrNull()?.lowercase().orEmpty()
     val network = if (proto.startsWith("tcp")) "tcp" else "udp"
+    if (!staticKey.isNullOrBlank() || !staticKeyPath.isNullOrBlank()) {
+        val ifconfig = directive(text, "ifconfig").firstOrNull()
+        require(ifconfig != null && ifconfig.size >= 2) {
+            "حالت OpenVPN static-key به دستور ifconfig با آدرس محلی و آدرس Peer نیاز دارد."
+        }
+        val localAddress = if (ifconfig[0].contains('/')) ifconfig[0] else ifconfig[0] + "/32"
+        val (server, serverPort) = run {
+            val remote = remotes.first()
+            remote.getOrNull(0).orEmpty() to (remote.getOrNull(1)?.toIntOrNull() ?: 1194)
+        }
+        require(server.isNotBlank() && serverPort in 1..65535) { "دستور remote در فایل OpenVPN نامعتبر است." }
+        val endpoint = JSONObject().put("type", "openvpn-client").put("mode", "static_key")
+            .put("server", server).put("server_port", serverPort).put("network", network)
+            .put("address", JSONArray().put(localAddress)).put("peer_address", ifconfig[1])
+        if (!staticKey.isNullOrBlank()) endpoint.put("static_key", JSONArray().put(staticKey))
+        else endpoint.put("static_key_path", staticKeyPath)
+        directive(text, "key-direction").firstOrNull()?.firstOrNull()?.let {
+            endpoint.put("key_direction", when (it) { "0" -> "server"; "1" -> "client"; else -> it })
+        }
+        directive(text, "cipher").firstOrNull()?.firstOrNull()?.let { endpoint.put("cipher", it) }
+        directive(text, "auth").firstOrNull()?.firstOrNull()?.let { endpoint.put("auth", it) }
+        directive(text, "tun-mtu").firstOrNull()?.firstOrNull()?.toIntOrNull()?.let { endpoint.put("mtu", it) }
+        directive(text, "fragment").firstOrNull()?.firstOrNull()?.toIntOrNull()?.let { endpoint.put("fragment", it) }
+        directive(text, "mssfix").firstOrNull()?.firstOrNull()?.toIntOrNull()?.let { endpoint.put("mss_fix", it) }
+        return endpoint
+    }
     val servers = JSONArray()
     remotes.forEach { args ->
         val host = args.getOrNull(0).orEmpty()
