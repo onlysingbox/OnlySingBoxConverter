@@ -546,6 +546,13 @@ private fun parseVmess(link: String): JSONObject {
             .put("server_name", v.optString("sni", v.optString("host", "")))
         val insecureKey = listOf("allowInsecure", "allow_insecure", "insecure").firstOrNull { v.has(it) }
         tls.put("insecure", if (insecureKey != null) parseBoolean(v.opt(insecureKey)) else false)
+        val alpnValue = v.opt("alpn")
+        val alpnProtocols = when (alpnValue) {
+            is JSONArray -> (0 until alpnValue.length()).mapNotNull { alpnValue.optString(it).takeIf(String::isNotBlank) }
+            is String -> alpnValue.split(',').map(String::trim).filter(String::isNotBlank)
+            else -> emptyList()
+        }
+        if (alpnProtocols.isNotEmpty()) tls.put("alpn", JSONArray(alpnProtocols))
         if (v.has("fp")) {
             tls.put("utls", JSONObject().put("enabled", true).put("fingerprint", v.optString("fp", "")))
         }
