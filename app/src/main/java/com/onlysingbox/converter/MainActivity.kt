@@ -147,7 +147,7 @@ private fun ConverterScreen() {
                 textStyle = MaterialTheme.typography.bodySmall
             )
         }
-        if (upstreamType == "http") {
+        {
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
                 Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically, modifier = Modifier.weight(0.82f)) {
                     Text("TLS", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = if (upstreamTls) Color(0xFF087E65) else Color(0xFF455A64))
@@ -540,8 +540,10 @@ private fun parseOpenVpnConfig(text: String): JSONObject {
     remotes.forEach { args ->
         val host = args.getOrNull(0).orEmpty()
         val port = args.getOrNull(1)?.toIntOrNull() ?: 1194
+        val remoteProto = args.getOrNull(2)?.lowercase().orEmpty()
+        val remoteNetwork = if (remoteProto.startsWith("tcp")) "tcp" else network
         require(host.isNotBlank() && port in 1..65535) { "دستور remote نامعتبر است." }
-        servers.put(JSONObject().put("server", host).put("server_port", port).put("network", network))
+        servers.put(JSONObject().put("server", host).put("server_port", port).put("network", remoteNetwork))
     }
     val endpoint = JSONObject().put("type", "openvpn-client").put("mode", "tls")
     if (servers.length() == 1) endpoint.put("server", servers.getJSONObject(0).getString("server"))
@@ -577,10 +579,21 @@ private fun parseOpenVpnConfig(text: String): JSONObject {
     val ta = inlineBlock(text, "tls-auth")
     val tc = inlineBlock(text, "tls-crypt")
     val tc2 = inlineBlock(text, "tls-crypt-v2")
-    val wrapType = when { ta != null -> "tls_auth"; tc != null -> "tls_crypt"; tc2 != null -> "tls_crypt_v2"; else -> null }
+    val taPath = directive(text, "tls-auth").firstOrNull()?.firstOrNull()
+    val tcPath = directive(text, "tls-crypt").firstOrNull()?.firstOrNull()
+    val tc2Path = directive(text, "tls-crypt-v2").firstOrNull()?.firstOrNull()
+    val wrapType = when {
+        ta != null || taPath != null -> "tls_auth"
+        tc != null || tcPath != null -> "tls_crypt"
+        tc2 != null || tc2Path != null -> "tls_crypt_v2"
+        else -> null
+    }
     if (wrapType != null) {
-        val key = ta ?: tc ?: tc2!!
-        val wrap = JSONObject().put("type", wrapType).put("key", JSONArray().put(key))
+        val key = ta ?: tc ?: tc2
+        val keyPath = taPath ?: tcPath ?: tc2Path
+        val wrap = JSONObject().put("type", wrapType)
+        if (!key.isNullOrBlank()) wrap.put("key", JSONArray().put(key))
+        else if (!keyPath.isNullOrBlank()) wrap.put("key_path", keyPath)
         directive(text, "key-direction").firstOrNull()?.firstOrNull()?.let { wrap.put("direction", it) }
         tls.put("control_wrap", wrap)
     }
