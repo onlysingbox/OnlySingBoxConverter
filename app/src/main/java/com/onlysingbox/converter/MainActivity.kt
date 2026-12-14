@@ -196,13 +196,32 @@ private fun ConverterScreen() {
                 val root = starterConfig()
                 if (endpoints.isNotEmpty()) {
                     require(nodes.isEmpty()) { "کانفیگ WireGuard یا OpenVPN را جدا از لینک‌های پروکسی تبدیل کنید." }
-                    require(endpoints.size == 1) { "هر بار فقط یک Endpoint وارد کنید؛ Endpoint در sing-box استاندارد عضو گروه selector/urltest نیست." }
-                    val endpointTag = countryLabel.name.trimEnd() + "01" + countryLabel.flag
-                    endpoints.single().put("tag", endpointTag)
-                    root.put("endpoints", JSONArray().put(endpoints.single()))
-                    root.getJSONObject("route").put("final", endpointTag)
+                    val endpointTags = endpoints.mapIndexed { index, endpoint ->
+                        val tag = countryLabel.name.trimEnd() + (index + 1).toString().padStart(2, '0') + countryLabel.flag
+                        endpoint.put("tag", tag)
+                        tag
+                    }
+                    val endpointTag = endpointTags.first()
+                    root.put("endpoints", JSONArray(endpoints))
+                    val outbounds = root.getJSONArray("outbounds")
+                    for (i in outbounds.length() - 1 downTo 0) {
+                        val tag = outbounds.optJSONObject(i)?.optString("tag")
+                        if (tag == "proxy" || tag == "auto") outbounds.remove(i)
+                    }
+                    val dnsServers = root.getJSONObject("dns").getJSONArray("servers")
+                    for (i in 0 until dnsServers.length()) {
+                        val server = dnsServers.optJSONObject(i) ?: continue
+                        if (server.optString("detour") == "auto") server.put("detour", endpointTag)
+                    }
+                    val route = root.getJSONObject("route")
+                    route.put("final", endpointTag)
+                    val rules = route.getJSONArray("rules")
+                    for (i in 0 until rules.length()) {
+                        val rule = rules.optJSONObject(i) ?: continue
+                        if (rule.optString("outbound") == "proxy") rule.put("outbound", endpointTag)
+                    }
                     output = root.toString(2)
-                    status = "تبدیل انجام شد: 1 Endpoint"
+                    status = "تبدیل انجام شد: ${endpoints.size} Endpoint؛ مسیر پیش‌فرض: ${endpointTag}"
                 } else {
                 val outbounds = root.getJSONArray("outbounds")
                 val p = upstreamPort.toIntOrNull()
@@ -469,7 +488,10 @@ private fun parseInput(raw: String): ParsedInput {
     if (clean.contains("<ca>", true) || (clean.lineSequence().any { it.trim().equals("client", true) } &&
         clean.lineSequence().any { it.trim().startsWith("remote ", true) }))
         return ParsedInput(emptyList(), listOf(parseOpenVpnConfig(clean)))
-    return ParsedInput(clean.lines().map(String::trim).filter(String::isNotBlank).map(::parseNode), emptyList())
+    val lines = clean.lines().map(String::trim).filter(String::isNotBlank)
+    if (lines.size == 1 && (lines[0].startsWith("wireguard://", true) || lines[0].startsWith("wg://", true)))
+        return ParsedInput(emptyList(), listOf(parseWireGuardUri(lines[0])))
+    return ParsedInput(lines.map(::parseNode), emptyList())
 }
 private fun parseBoolean(value: Any?): Boolean = when (value) {
     is Boolean -> value
