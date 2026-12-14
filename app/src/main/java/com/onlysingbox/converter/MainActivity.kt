@@ -97,8 +97,9 @@ private fun ConverterScreen() {
                 TextButton(
                     onClick = { raw = ""; status = "ورودی سرورها پاک شد." },
                     modifier = Modifier.height(28.dp),
-                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp)
-                ) { Text("پاک‌کردن", fontSize = 11.sp) }
+                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
+                    colors = ButtonDefaults.textButtonColors(contentColor = Color(0xFFEF6C00))
+                ) { Text("پاک‌کردن", fontSize = 11.sp, fontWeight = FontWeight.Bold) }
             }
             OutlinedTextField(
                 value = raw, onValueChange = { raw = it },
@@ -119,10 +120,10 @@ private fun ConverterScreen() {
         Column(modifier = Modifier.fillMaxWidth().padding(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Text("Upstream (HTTP / SOCKS) برای Detour", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-            if (upstreamType == "http") Button(onClick = { }, modifier = Modifier.height(34.dp), contentPadding = PaddingValues(horizontal = 16.dp, vertical = 0.dp), shape = RoundedCornerShape(50)) { Text("HTTP", fontSize = 12.sp, fontWeight = FontWeight.Bold) }
-            else OutlinedButton(onClick = { upstreamType = "http"; upstreamHost = "104.129.203.85"; upstreamPort = "9480" }, modifier = Modifier.height(34.dp), contentPadding = PaddingValues(horizontal = 16.dp, vertical = 0.dp), shape = RoundedCornerShape(50)) { Text("HTTP", fontSize = 12.sp) }
-            if (upstreamType == "socks") Button(onClick = { }, modifier = Modifier.height(34.dp), contentPadding = PaddingValues(horizontal = 16.dp, vertical = 0.dp), shape = RoundedCornerShape(50)) { Text("SOCKS", fontSize = 12.sp, fontWeight = FontWeight.Bold) }
-            else OutlinedButton(onClick = { upstreamType = "socks"; upstreamHost = "65.21.252.66"; upstreamPort = "10801" }, modifier = Modifier.height(34.dp), contentPadding = PaddingValues(horizontal = 16.dp, vertical = 0.dp), shape = RoundedCornerShape(50)) { Text("SOCKS", fontSize = 12.sp) }
+            if (upstreamType == "http") Button(onClick = { }, modifier = Modifier.height(34.dp), contentPadding = PaddingValues(horizontal = 16.dp, vertical = 0.dp), shape = RoundedCornerShape(50), colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF1976D2), contentColor = Color.White)) { Text("HTTP", fontSize = 12.sp, fontWeight = FontWeight.Bold) }
+            else OutlinedButton(onClick = { upstreamType = "http"; upstreamHost = "104.129.203.85"; upstreamPort = "9480" }, modifier = Modifier.height(34.dp), contentPadding = PaddingValues(horizontal = 16.dp, vertical = 0.dp), shape = RoundedCornerShape(50), colors = ButtonDefaults.outlinedButtonColors(contentColor = Color(0xFF1976D2))) { Text("HTTP", fontSize = 12.sp) }
+            if (upstreamType == "socks") Button(onClick = { }, modifier = Modifier.height(34.dp), contentPadding = PaddingValues(horizontal = 16.dp, vertical = 0.dp), shape = RoundedCornerShape(50), colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF7B1FA2), contentColor = Color.White)) { Text("SOCKS", fontSize = 12.sp, fontWeight = FontWeight.Bold) }
+            else OutlinedButton(onClick = { upstreamType = "socks"; upstreamHost = "65.21.252.66"; upstreamPort = "10801" }, modifier = Modifier.height(34.dp), contentPadding = PaddingValues(horizontal = 16.dp, vertical = 0.dp), shape = RoundedCornerShape(50), colors = ButtonDefaults.outlinedButtonColors(contentColor = Color(0xFF7B1FA2))) { Text("SOCKS", fontSize = 12.sp) }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
             OutlinedTextField(
@@ -244,14 +245,14 @@ private fun ConverterScreen() {
             } catch (e: Exception) {
                 status = "خطا: ${e.message ?: "ورودی نامعتبر"}"
             }
-        }, modifier = Modifier.weight(1f)) { Text("تبدیل به سینگ باکس") }
-            OutlinedButton(onClick = {
+        }, modifier = Modifier.weight(1f), colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF1565C0), contentColor = Color.White)) { Text("تبدیل به سینگ باکس", fontWeight = FontWeight.Bold) }
+            Button(onClick = {
                 if (output.isNotBlank()) {
                     val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
                     clipboard.setPrimaryClip(ClipData.newPlainText("Sing-box JSON", output))
                     status = "JSON کپی شد."
                 } else status = "ابتدا تبدیل را انجام دهید."
-            }, modifier = Modifier.weight(1f)) { Text("کپی خروجی") }
+            }, modifier = Modifier.weight(1f), colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF2E7D32), contentColor = Color.White)) { Text("کپی خروجی", fontWeight = FontWeight.Bold) }
         }
         Text(status, color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.bodySmall)
         Card(
@@ -269,8 +270,9 @@ private fun ConverterScreen() {
                     TextButton(
                         onClick = { output = ""; status = "خروجی پاک شد." },
                         modifier = Modifier.height(28.dp),
-                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp)
-                    ) { Text("پاک‌کردن", fontSize = 11.sp) }
+                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
+                        colors = ButtonDefaults.textButtonColors(contentColor = Color(0xFFC62828))
+                    ) { Text("پاک‌کردن", fontSize = 11.sp, fontWeight = FontWeight.Bold) }
                 }
                 Box(
                     Modifier.fillMaxWidth().weight(1f).verticalScroll(rememberScrollState()).padding(bottom = 4.dp)
@@ -426,7 +428,7 @@ private fun orderNodeFields(node: JSONObject, tag: String, detour: String?): JSO
         "shadowsocks" -> listOf("server", "server_port", "method", "password", "detour", "plugin", "plugin_opts")
         "trojan", "hysteria2" -> listOf("server", "server_port", "password", "detour", "tls", "transport", "obfs", "multiplex")
         "hysteria" -> listOf("server", "server_port", "auth_str", "detour", "tls", "obfs")
-        "socks" -> listOf("server", "server_port", "username", "password", "detour")
+        "socks" -> listOf("server", "server_port", "version", "username", "password", "detour")
         "http" -> listOf("server", "server_port", "username", "password", "detour", "tls")
         "ssh" -> listOf("server", "server_port", "user", "password", "detour")
         else -> listOf("server", "server_port", "detour")
@@ -551,21 +553,10 @@ private fun parseVmess(link: String): JSONObject {
     if (v.optString("tls").equals("tls", ignoreCase = true)) {
         // VMess TLS is active: always emit insecure. It defaults to false;
         // accept common source spellings without silently enabling insecure TLS.
-        val insecureValue = when {
-            v.has("allowInsecure") -> v.opt("allowInsecure")
-            v.has("allow_insecure") -> v.opt("allow_insecure")
-            v.has("insecure") -> v.opt("insecure")
-            else -> false
-        }
-        val insecure = when (insecureValue) {
-            is Boolean -> insecureValue
-            is Number -> insecureValue.toInt() != 0
-            else -> insecureValue.toString().equals("true", ignoreCase = true) ||
-                insecureValue.toString() == "1"
-        }
         val tls = JSONObject().put("enabled", true)
             .put("server_name", v.optString("sni", v.optString("host", "")))
-            .put("insecure", insecure)
+        val insecureKey = listOf("allowInsecure", "allow_insecure", "insecure").firstOrNull { v.has(it) }
+        if (insecureKey != null) tls.put("insecure", parseBoolean(v.opt(insecureKey)))
         if (v.has("fp")) {
             tls.put("utls", JSONObject().put("enabled", true).put("fingerprint", v.optString("fp", "")))
         }
@@ -577,6 +568,7 @@ private fun parseVmess(link: String): JSONObject {
 
 private fun addTransport(obj: JSONObject, q: Map<String, String>) {
     val type = (q["type"] ?: q["network"] ?: "tcp").lowercase()
+    require(type != "xhttp" && type != "splithttp") { "ترنسپورت XHTTP در sing-box استاندارد پشتیبانی نمی‌شود؛ خروجی نامعتبر ساخته نشد." }
     // TCP is the default; do not create an inactive transport object.
     if (type == "tcp") return
     val transport = JSONObject().put("type", type)
@@ -598,6 +590,8 @@ private fun addTls(obj: JSONObject, q: Map<String, String>, force: Boolean = fal
     val tls = JSONObject().put("enabled", true)
     val sni = q["sni"] ?: q["serverName"].orEmpty()
     tls.put("server_name", sni)
+    val insecureKey = listOf("allowInsecure", "allow_insecure", "insecure").firstOrNull { q.containsKey(it) }
+    if (insecureKey != null) tls.put("insecure", parseBoolean(q[insecureKey]))
     if (realityActive) {
         // Reality is active: retain its structure even when an individual value is missing.
         tls.put("utls", JSONObject().put("enabled", true).put("fingerprint", q["fp"].orEmpty()))
