@@ -580,22 +580,42 @@ private fun parseVmess(link: String): JSONObject {
 }
 
 private fun addTransport(obj: JSONObject, q: Map<String, String>) {
-    val type = (q["type"] ?: q["network"] ?: "tcp").lowercase()
-    require(type != "xhttp" && type != "splithttp") { "ترنسپورت XHTTP در sing-box استاندارد پشتیبانی نمی‌شود؛ خروجی نامعتبر ساخته نشد." }
-    // TCP is the default; do not create an inactive transport object.
+    // Use only the actual transport selector. headerType=http is a TCP header
+    // camouflage option in some V2Ray links and must never be mistaken for HTTP transport.
+    val type = (q["type"]?.takeIf { it.isNotBlank() }
+        ?: q["network"]?.takeIf { it.isNotBlank() }
+        ?: "tcp").lowercase()
+
+    require(type != "xhttp" && type != "splithttp") {
+        "ترنسپورت XHTTP در sing-box استاندارد پشتیبانی نمی‌شود؛ خروجی نامعتبر ساخته نشد."
+    }
+
+    // Plain TCP has no transport object in sing-box.
     if (type == "tcp") return
+
     val transport = JSONObject().put("type", type)
     when (type) {
         "ws" -> {
+            // Keep the existing WebSocket conversion unchanged.
             transport.put("path", q["path"].orEmpty())
             transport.put("headers", JSONObject().put("Host", q["host"].orEmpty()))
         }
+        "http" -> {
+            // sing-box V2Ray HTTP transport: host is a string array and path is a string.
+            val hosts = q["host"].orEmpty()
+                .split(',')
+                .map(String::trim)
+                .filter(String::isNotBlank)
+            if (hosts.isNotEmpty()) transport.put("host", JSONArray(hosts))
+            q["path"]?.takeIf { it.isNotBlank() }?.let { transport.put("path", it) }
+            q["method"]?.takeIf { it.isNotBlank() }?.let { transport.put("method", it) }
+        }
         "httpupgrade" -> {
-            transport.put("host", q["host"].orEmpty())
+            q["host"]?.takeIf { it.isNotBlank() }?.let { transport.put("host", it) }
             transport.put("path", q["path"].orEmpty())
         }
         "grpc" -> transport.put("service_name", q["serviceName"] ?: q["service_name"].orEmpty())
-        "http" -> transport.put("path", JSONArray().put(q["path"].orEmpty()))
+        else -> throw IllegalArgumentException("نوع انتقال پشتیبانی‌نشده: $type")
     }
     obj.put("transport", transport)
 }
