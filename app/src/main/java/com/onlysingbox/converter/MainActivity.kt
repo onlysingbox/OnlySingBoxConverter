@@ -580,11 +580,17 @@ private fun parseVmess(link: String): JSONObject {
 }
 
 private fun addTransport(obj: JSONObject, q: Map<String, String>) {
-    // Use only the actual transport selector. headerType=http is a TCP header
-    // camouflage option in some V2Ray links and must never be mistaken for HTTP transport.
-    val type = (q["type"]?.takeIf { it.isNotBlank() }
+    // Explicit transport always wins. Legacy V2Ray links may encode HTTP
+    // camouflage as type=tcp&headerType=http; map that specific combination
+    // to sing-box's HTTP transport without affecting plain TCP or WebSocket.
+    val declaredType = (q["type"]?.takeIf { it.isNotBlank() }
         ?: q["network"]?.takeIf { it.isNotBlank() }
         ?: "tcp").lowercase()
+    val type = if (declaredType == "tcp" && q["headerType"].equals("http", ignoreCase = true)) {
+        "http"
+    } else {
+        declaredType
+    }
 
     require(type != "xhttp" && type != "splithttp") {
         "ترنسپورت XHTTP در sing-box استاندارد پشتیبانی نمی‌شود؛ خروجی نامعتبر ساخته نشد."
