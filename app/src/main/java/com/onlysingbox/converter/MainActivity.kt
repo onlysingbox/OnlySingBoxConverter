@@ -554,11 +554,10 @@ private fun parseVmess(link: String): JSONObject {
             .put("headers", JSONObject().put("Host", v.optString("host", ""))))
         "grpc" -> obj.put("transport", JSONObject().put("type", "grpc").put("service_name", v.optString("path", "")))
         "http" -> {
-            val httpTransport = JSONObject().put("type", "http")
-            v.optString("path").takeIf { it.isNotBlank() }?.let { httpTransport.put("path", it) }
-            v.optString("host").takeIf { it.isNotBlank() }?.let {
-                httpTransport.put("headers", JSONObject().put("Host", JSONArray().put(it)))
-            }
+            val httpTransport = JSONObject()
+                .put("type", "http")
+                .put("path", v.optString("path", ""))
+                .put("headers", JSONObject().put("Host", v.optString("host", "")))
             obj.put("transport", httpTransport)
         }
     }
@@ -614,19 +613,14 @@ private fun addTransport(obj: JSONObject, q: Map<String, String>) {
             transport.put("headers", JSONObject().put("Host", q["host"].orEmpty()))
         }
         "http" -> {
-            // Keep HTTP path and Host header in the same shape as the WS transport.
-            q["path"]?.takeIf { it.isNotBlank() }?.let { transport.put("path", it) }
-            val hosts = q["host"].orEmpty()
-                .split(',')
-                .map(String::trim)
-                .filter(String::isNotBlank)
-            if (hosts.isNotEmpty()) {
-                transport.put("headers", JSONObject().put("Host", JSONArray(hosts)))
-            }
+            // Always retain path and Host, even when the source leaves them empty.
+            transport.put("path", q["path"].orEmpty())
+            transport.put("headers", JSONObject().put("Host", q["host"].orEmpty()))
             q["method"]?.takeIf { it.isNotBlank() }?.let { transport.put("method", it) }
         }
         "httpupgrade" -> {
-            q["host"]?.takeIf { it.isNotBlank() }?.let { transport.put("host", it) }
+            // Keep both fields present for an explicitly selected HTTPUpgrade transport.
+            transport.put("host", q["host"].orEmpty())
             transport.put("path", q["path"].orEmpty())
         }
         "grpc" -> transport.put("service_name", q["serviceName"] ?: q["service_name"].orEmpty())
