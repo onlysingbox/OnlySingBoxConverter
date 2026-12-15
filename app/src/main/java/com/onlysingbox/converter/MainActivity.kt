@@ -553,7 +553,14 @@ private fun parseVmess(link: String): JSONObject {
         "ws" -> obj.put("transport", JSONObject().put("type", "ws").put("path", v.optString("path", ""))
             .put("headers", JSONObject().put("Host", v.optString("host", ""))))
         "grpc" -> obj.put("transport", JSONObject().put("type", "grpc").put("service_name", v.optString("path", "")))
-        "http" -> obj.put("transport", JSONObject().put("type", "http").put("path", JSONArray().put(v.optString("path", ""))))
+        "http" -> {
+            val httpTransport = JSONObject().put("type", "http")
+            v.optString("path").takeIf { it.isNotBlank() }?.let { httpTransport.put("path", it) }
+            v.optString("host").takeIf { it.isNotBlank() }?.let {
+                httpTransport.put("headers", JSONObject().put("Host", JSONArray().put(it)))
+            }
+            obj.put("transport", httpTransport)
+        }
     }
     // Emit TLS only when it is active in the source VMess profile.
     if (v.optString("tls").equals("tls", ignoreCase = true)) {
@@ -607,13 +614,15 @@ private fun addTransport(obj: JSONObject, q: Map<String, String>) {
             transport.put("headers", JSONObject().put("Host", q["host"].orEmpty()))
         }
         "http" -> {
-            // sing-box V2Ray HTTP transport: host is a string array and path is a string.
+            // Keep HTTP path and Host header in the same shape as the WS transport.
+            q["path"]?.takeIf { it.isNotBlank() }?.let { transport.put("path", it) }
             val hosts = q["host"].orEmpty()
                 .split(',')
                 .map(String::trim)
                 .filter(String::isNotBlank)
-            if (hosts.isNotEmpty()) transport.put("host", JSONArray(hosts))
-            q["path"]?.takeIf { it.isNotBlank() }?.let { transport.put("path", it) }
+            if (hosts.isNotEmpty()) {
+                transport.put("headers", JSONObject().put("Host", JSONArray(hosts)))
+            }
             q["method"]?.takeIf { it.isNotBlank() }?.let { transport.put("method", it) }
         }
         "httpupgrade" -> {
