@@ -47,10 +47,20 @@ private fun ConverterScreen() {
     var raw by remember { mutableStateOf(prefs.getString("raw", "") ?: "") }
     var output by remember { mutableStateOf("") }
     var status by remember { mutableStateOf("کانفیگ‌ها را وارد کنید؛ برنامه به سرورها متصل نمی‌شود.") }
-    var upstreamHost by remember { mutableStateOf(prefs.getString("upstreamHost", null)?.takeIf { it.isNotBlank() } ?: "104.129.203.85") }
-    var upstreamPort by remember { mutableStateOf(prefs.getString("upstreamPort", "9480") ?: "9480") }
-    var upstreamUser by remember { mutableStateOf(prefs.getString("upstreamUser", "") ?: "") }
-    var upstreamPassword by remember { mutableStateOf(prefs.getString("upstreamPassword", "") ?: "") }
+    // Keep HTTP and SOCKS settings in separate state and preference keys.
+    // Legacy shared values seed both sets once so existing users do not lose their saved data.
+    val legacyHost = prefs.getString("upstreamHost", null)?.takeIf { it.isNotBlank() } ?: "104.129.203.85"
+    val legacyPort = prefs.getString("upstreamPort", "9480") ?: "9480"
+    val legacyUser = prefs.getString("upstreamUser", "") ?: ""
+    val legacyPassword = prefs.getString("upstreamPassword", "") ?: ""
+    var httpUpstreamHost by remember { mutableStateOf(prefs.getString("httpUpstreamHost", legacyHost) ?: legacyHost) }
+    var httpUpstreamPort by remember { mutableStateOf(prefs.getString("httpUpstreamPort", legacyPort) ?: legacyPort) }
+    var httpUpstreamUser by remember { mutableStateOf(prefs.getString("httpUpstreamUser", legacyUser) ?: legacyUser) }
+    var httpUpstreamPassword by remember { mutableStateOf(prefs.getString("httpUpstreamPassword", legacyPassword) ?: legacyPassword) }
+    var socksUpstreamHost by remember { mutableStateOf(prefs.getString("socksUpstreamHost", legacyHost) ?: legacyHost) }
+    var socksUpstreamPort by remember { mutableStateOf(prefs.getString("socksUpstreamPort", legacyPort) ?: legacyPort) }
+    var socksUpstreamUser by remember { mutableStateOf(prefs.getString("socksUpstreamUser", legacyUser) ?: legacyUser) }
+    var socksUpstreamPassword by remember { mutableStateOf(prefs.getString("socksUpstreamPassword", legacyPassword) ?: legacyPassword) }
     var upstreamType by remember { mutableStateOf(prefs.getString("upstreamType", "http") ?: "http") }
     var upstreamVersion by remember { mutableStateOf(prefs.getString("upstreamVersion", "4") ?: "4") }
     var upstreamTls by remember { mutableStateOf(prefs.getBoolean("upstreamTls", false)) }
@@ -59,10 +69,14 @@ private fun ConverterScreen() {
     var versionExpanded by remember { mutableStateOf(false) }
     var upstreamTypeExpanded by remember { mutableStateOf(false) }
 
-    LaunchedEffect(prefix, raw, upstreamHost, upstreamPort, upstreamUser, upstreamPassword, upstreamType, upstreamVersion, upstreamTls, upstreamInsecure, upstreamSni) {
+    LaunchedEffect(prefix, raw, httpUpstreamHost, httpUpstreamPort, httpUpstreamUser, httpUpstreamPassword,
+        socksUpstreamHost, socksUpstreamPort, socksUpstreamUser, socksUpstreamPassword,
+        upstreamType, upstreamVersion, upstreamTls, upstreamInsecure, upstreamSni) {
         prefs.edit().putString("prefix", prefix).putString("raw", raw)
-            .putString("upstreamHost", upstreamHost).putString("upstreamPort", upstreamPort)
-            .putString("upstreamUser", upstreamUser).putString("upstreamPassword", upstreamPassword)
+            .putString("httpUpstreamHost", httpUpstreamHost).putString("httpUpstreamPort", httpUpstreamPort)
+            .putString("httpUpstreamUser", httpUpstreamUser).putString("httpUpstreamPassword", httpUpstreamPassword)
+            .putString("socksUpstreamHost", socksUpstreamHost).putString("socksUpstreamPort", socksUpstreamPort)
+            .putString("socksUpstreamUser", socksUpstreamUser).putString("socksUpstreamPassword", socksUpstreamPassword)
             .putString("upstreamType", upstreamType).putString("upstreamVersion", upstreamVersion)
             .putBoolean("upstreamTls", upstreamTls).putBoolean("upstreamInsecure", upstreamInsecure)
             .putString("upstreamSni", upstreamSni).apply()
@@ -204,10 +218,10 @@ private fun ConverterScreen() {
                     }
                 }
 
-                if (upstreamType == "http" || upstreamType == "socks") {
+                if (upstreamType == "http") {
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
                         OutlinedTextField(
-                            value = upstreamHost, onValueChange = { upstreamHost = it },
+                            value = httpUpstreamHost, onValueChange = { httpUpstreamHost = it },
                             label = { Text("IP", style = MaterialTheme.typography.labelSmall) },
                             modifier = Modifier.weight(1f).height(50.dp), singleLine = true,
                             shape = RoundedCornerShape(28.dp),
@@ -215,7 +229,7 @@ private fun ConverterScreen() {
                             textStyle = MaterialTheme.typography.bodySmall
                         )
                         OutlinedTextField(
-                            value = upstreamPort, onValueChange = { upstreamPort = it.filter(Char::isDigit).take(5) },
+                            value = httpUpstreamPort, onValueChange = { httpUpstreamPort = it.filter(Char::isDigit).take(5) },
                             label = { Text("Port", style = MaterialTheme.typography.labelSmall) },
                             modifier = Modifier.weight(1f).height(50.dp), singleLine = true,
                             shape = RoundedCornerShape(28.dp),
@@ -225,7 +239,7 @@ private fun ConverterScreen() {
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
                         OutlinedTextField(
-                            value = upstreamUser, onValueChange = { upstreamUser = it },
+                            value = httpUpstreamUser, onValueChange = { httpUpstreamUser = it },
                             label = { Text("Username", style = MaterialTheme.typography.labelSmall) },
                             modifier = Modifier.weight(1f).height(50.dp), singleLine = true,
                             shape = RoundedCornerShape(28.dp),
@@ -233,7 +247,45 @@ private fun ConverterScreen() {
                             textStyle = MaterialTheme.typography.bodySmall
                         )
                         OutlinedTextField(
-                            value = upstreamPassword, onValueChange = { upstreamPassword = it },
+                            value = httpUpstreamPassword, onValueChange = { httpUpstreamPassword = it },
+                            label = { Text("Password", style = MaterialTheme.typography.labelSmall) },
+                            modifier = Modifier.weight(1f).height(50.dp), singleLine = true,
+                            shape = RoundedCornerShape(28.dp),
+                            colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = Color(0xFFEF6C00), unfocusedBorderColor = Color(0xFFFFB74D), focusedContainerColor = Color(0xFFFFF3E0), unfocusedContainerColor = Color(0xFFFFF8EE)),
+                            textStyle = MaterialTheme.typography.bodySmall
+                        )
+                    }
+                }
+                if (upstreamType == "socks") {
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                        OutlinedTextField(
+                            value = socksUpstreamHost, onValueChange = { socksUpstreamHost = it },
+                            label = { Text("IP", style = MaterialTheme.typography.labelSmall) },
+                            modifier = Modifier.weight(1f).height(50.dp), singleLine = true,
+                            shape = RoundedCornerShape(28.dp),
+                            colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = Color(0xFF1976D2), unfocusedBorderColor = Color(0xFF64B5F6), focusedContainerColor = Color(0xFFE3F2FD), unfocusedContainerColor = Color(0xFFF1F8FF)),
+                            textStyle = MaterialTheme.typography.bodySmall
+                        )
+                        OutlinedTextField(
+                            value = socksUpstreamPort, onValueChange = { socksUpstreamPort = it.filter(Char::isDigit).take(5) },
+                            label = { Text("Port", style = MaterialTheme.typography.labelSmall) },
+                            modifier = Modifier.weight(1f).height(50.dp), singleLine = true,
+                            shape = RoundedCornerShape(28.dp),
+                            colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = Color(0xFF00897B), unfocusedBorderColor = Color(0xFF4DB6AC), focusedContainerColor = Color(0xFFE0F2F1), unfocusedContainerColor = Color(0xFFF1FAF8)),
+                            textStyle = MaterialTheme.typography.bodySmall
+                        )
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                        OutlinedTextField(
+                            value = socksUpstreamUser, onValueChange = { socksUpstreamUser = it },
+                            label = { Text("Username", style = MaterialTheme.typography.labelSmall) },
+                            modifier = Modifier.weight(1f).height(50.dp), singleLine = true,
+                            shape = RoundedCornerShape(28.dp),
+                            colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = Color(0xFF7E57C2), unfocusedBorderColor = Color(0xFF9575CD), focusedContainerColor = Color(0xFFEDE7F6), unfocusedContainerColor = Color(0xFFF7F3FC)),
+                            textStyle = MaterialTheme.typography.bodySmall
+                        )
+                        OutlinedTextField(
+                            value = socksUpstreamPassword, onValueChange = { socksUpstreamPassword = it },
                             label = { Text("Password", style = MaterialTheme.typography.labelSmall) },
                             modifier = Modifier.weight(1f).height(50.dp), singleLine = true,
                             shape = RoundedCornerShape(28.dp),
@@ -284,16 +336,16 @@ private fun ConverterScreen() {
                 val outbounds = root.getJSONArray("outbounds")
                 val upstreamTag: String? = when (upstreamType) {
                     "http" -> {
-                        val p = upstreamPort.toIntOrNull()
+                        val p = httpUpstreamPort.toIntOrNull()
                         require(p != null && p in 1..65535) { "پورت Upstream نامعتبر است." }
-                        require(upstreamHost.isNotBlank()) { "آدرس سرور Upstream را وارد کنید." }
+                        require(httpUpstreamHost.isNotBlank()) { "آدرس سرور Upstream را وارد کنید." }
                         val upstream = JSONObject()
                             .put("type", "http")
                             .put("tag", "http-upstream")
-                            .put("server", upstreamHost.trim())
+                            .put("server", httpUpstreamHost.trim())
                             .put("server_port", p)
-                            .put("username", upstreamUser)
-                            .put("password", upstreamPassword)
+                            .put("username", httpUpstreamUser)
+                            .put("password", httpUpstreamPassword)
                             .put("tls", JSONObject()
                                 .put("enabled", upstreamTls)
                                 .put("server_name", if (upstreamTls) upstreamSni.trim() else "")
@@ -302,18 +354,18 @@ private fun ConverterScreen() {
                         "http-upstream"
                     }
                     "socks" -> {
-                        val p = upstreamPort.toIntOrNull()
+                        val p = socksUpstreamPort.toIntOrNull()
                         require(p != null && p in 1..65535) { "پورت Upstream نامعتبر است." }
-                        require(upstreamHost.isNotBlank()) { "آدرس سرور Upstream را وارد کنید." }
+                        require(socksUpstreamHost.isNotBlank()) { "آدرس سرور Upstream را وارد کنید." }
                         require(upstreamVersion in setOf("4", "4a", "5")) { "نسخه SOCKS نامعتبر است." }
                         val upstream = JSONObject()
                             .put("type", "socks")
                             .put("tag", "socks-upstream")
-                            .put("server", upstreamHost.trim())
+                            .put("server", httpUpstreamHost.trim())
                             .put("server_port", p)
                             .put("version", upstreamVersion)
-                            .put("username", upstreamUser)
-                            .put("password", upstreamPassword)
+                            .put("username", socksUpstreamUser)
+                            .put("password", socksUpstreamPassword)
                         outbounds.put(upstream)
                         "socks-upstream"
                     }
