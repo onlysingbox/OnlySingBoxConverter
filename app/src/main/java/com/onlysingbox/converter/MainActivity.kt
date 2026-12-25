@@ -275,62 +275,6 @@ private fun ConverterScreen() {
             }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-            OutlinedTextField(
-                value = upstreamHost, onValueChange = { upstreamHost = it },
-                label = { Text("IP", style = MaterialTheme.typography.labelSmall) },
-                modifier = Modifier.weight(1f).height(50.dp), singleLine = true,
-                shape = RoundedCornerShape(28.dp),
-                colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = Color(0xFF1976D2), unfocusedBorderColor = Color(0xFF64B5F6), focusedContainerColor = Color(0xFFE3F2FD), unfocusedContainerColor = Color(0xFFF1F8FF)),
-                textStyle = MaterialTheme.typography.bodySmall
-            )
-            OutlinedTextField(
-                value = upstreamPort, onValueChange = { upstreamPort = it.filter(Char::isDigit).take(5) },
-                label = { Text("Port", style = MaterialTheme.typography.labelSmall) },
-                modifier = Modifier.weight(1f).height(50.dp), singleLine = true,
-                shape = RoundedCornerShape(28.dp),
-                colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = Color(0xFF00897B), unfocusedBorderColor = Color(0xFF4DB6AC), focusedContainerColor = Color(0xFFE0F2F1), unfocusedContainerColor = Color(0xFFF1FAF8)),
-                textStyle = MaterialTheme.typography.bodySmall
-            )
-        }
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-            OutlinedTextField(
-                value = upstreamUser, onValueChange = { upstreamUser = it },
-                label = { Text("Username", style = MaterialTheme.typography.labelSmall) },
-                modifier = Modifier.weight(1f).height(50.dp), singleLine = true,
-                shape = RoundedCornerShape(28.dp),
-                colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = Color(0xFF7E57C2), unfocusedBorderColor = Color(0xFF9575CD), focusedContainerColor = Color(0xFFEDE7F6), unfocusedContainerColor = Color(0xFFF7F3FC)),
-                textStyle = MaterialTheme.typography.bodySmall
-            )
-            OutlinedTextField(
-                value = upstreamPassword, onValueChange = { upstreamPassword = it },
-                label = { Text("Password", style = MaterialTheme.typography.labelSmall) },
-                modifier = Modifier.weight(1f).height(50.dp), singleLine = true,
-                shape = RoundedCornerShape(28.dp),
-                colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = Color(0xFFEF6C00), unfocusedBorderColor = Color(0xFFFFB74D), focusedContainerColor = Color(0xFFFFF3E0), unfocusedContainerColor = Color(0xFFFFF8EE)),
-                textStyle = MaterialTheme.typography.bodySmall
-            )
-        }
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-                Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically, modifier = Modifier.weight(0.82f)) {
-                    Text("TLS", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = if (upstreamTls) Color(0xFF087E65) else Color(0xFF455A64))
-                    Switch(checked = upstreamTls, onCheckedChange = { upstreamTls = it }, modifier = Modifier.graphicsLayer(scaleX = 0.68f, scaleY = 0.68f))
-                }
-                OutlinedTextField(value = upstreamSni, onValueChange = { upstreamSni = it },
-                    label = { Text("Server Name (SNI)", style = MaterialTheme.typography.labelSmall) },
-                    placeholder = { Text("shaparak.ir", style = MaterialTheme.typography.labelSmall) },
-                    modifier = Modifier.weight(1.55f).height(54.dp), singleLine = true,
-                    shape = RoundedCornerShape(28.dp),
-                    colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = Color(0xFFC2185B), unfocusedBorderColor = Color(0xFFF06292), focusedContainerColor = Color(0xFFFCE4EC), unfocusedContainerColor = Color(0xFFFFF1F5)),
-                    textStyle = MaterialTheme.typography.bodySmall)
-            }
-            Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-                Text("Insecure", fontSize = 13.sp, fontWeight = FontWeight.Medium)
-                Switch(checked = upstreamInsecure, onCheckedChange = { upstreamInsecure = it }, enabled = upstreamTls,
-                    modifier = Modifier.graphicsLayer(scaleX = 0.70f, scaleY = 0.70f))
-            }
-        }
-        }
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
             Button(onClick = {
             try {
                 val countryLabel = parseCountryLabel(prefix)
