@@ -361,7 +361,7 @@ private fun ConverterScreen() {
                         val upstream = JSONObject()
                             .put("type", "socks")
                             .put("tag", "socks-upstream")
-                            .put("server", httpUpstreamHost.trim())
+                            .put("server", socksUpstreamHost.trim())
                             .put("server_port", p)
                             .put("version", upstreamVersion)
                             .put("username", socksUpstreamUser)
