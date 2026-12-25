@@ -52,11 +52,12 @@ private fun ConverterScreen() {
     var upstreamUser by remember { mutableStateOf(prefs.getString("upstreamUser", "") ?: "") }
     var upstreamPassword by remember { mutableStateOf(prefs.getString("upstreamPassword", "") ?: "") }
     var upstreamType by remember { mutableStateOf(prefs.getString("upstreamType", "http") ?: "http") }
-    var upstreamVersion by remember { mutableStateOf(prefs.getString("upstreamVersion", "5") ?: "5") }
+    var upstreamVersion by remember { mutableStateOf(prefs.getString("upstreamVersion", "4") ?: "4") }
     var upstreamTls by remember { mutableStateOf(prefs.getBoolean("upstreamTls", false)) }
     var upstreamInsecure by remember { mutableStateOf(prefs.getBoolean("upstreamInsecure", false)) }
     var upstreamSni by remember { mutableStateOf(prefs.getString("upstreamSni", "") ?: "") }
     var versionExpanded by remember { mutableStateOf(false) }
+    var upstreamTypeExpanded by remember { mutableStateOf(false) }
 
     LaunchedEffect(prefix, raw, upstreamHost, upstreamPort, upstreamUser, upstreamPassword, upstreamType, upstreamVersion, upstreamTls, upstreamInsecure, upstreamSni) {
         prefs.edit().putString("prefix", prefix).putString("raw", raw)
@@ -122,8 +123,157 @@ private fun ConverterScreen() {
             colors = CardDefaults.cardColors(containerColor = Color(0xFFEDE7F6)),
             elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
         ) {
-        Column(modifier = Modifier.fillMaxWidth().padding(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Text("Upstream (HTTP) برای Detour", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
+            Column(
+                modifier = Modifier.fillMaxWidth().padding(8.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
+                ) {
+                    Text("Upstream", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
+                    Box {
+                        OutlinedButton(
+                            onClick = { upstreamTypeExpanded = true },
+                            shape = RoundedCornerShape(50),
+                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 2.dp),
+                            modifier = Modifier.height(34.dp)
+                        ) {
+                            Text(
+                                when (upstreamType) {
+                                    "http" -> "HTTP/HTTPS"
+                                    "socks" -> "SOCKS"
+                                    else -> "Nothing"
+                                },
+                                fontSize = 12.sp
+                            )
+                            Spacer(Modifier.width(4.dp))
+                            Text("⌄", fontSize = 14.sp)
+                        }
+                        DropdownMenu(
+                            expanded = upstreamTypeExpanded,
+                            onDismissRequest = { upstreamTypeExpanded = false }
+                        ) {
+                            DropdownMenuItem(
+                                text = { Text("HTTP/HTTPS") },
+                                onClick = { upstreamType = "http"; upstreamTypeExpanded = false }
+                            )
+                            DropdownMenuItem(
+                                text = { Text("SOCKS") },
+                                onClick = { upstreamType = "socks"; upstreamTypeExpanded = false }
+                            )
+                            DropdownMenuItem(
+                                text = { Text("Nothing") },
+                                onClick = { upstreamType = "none"; upstreamTypeExpanded = false }
+                            )
+                        }
+                    }
+                }
+
+                if (upstreamType == "socks") {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
+                    ) {
+                        Text("نسخه SOCKS :", fontSize = 12.sp, fontWeight = FontWeight.Medium)
+                        Box {
+                            OutlinedButton(
+                                onClick = { versionExpanded = true },
+                                shape = RoundedCornerShape(50),
+                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 1.dp),
+                                modifier = Modifier.height(32.dp)
+                            ) {
+                                Text(upstreamVersion, fontSize = 12.sp)
+                                Spacer(Modifier.width(4.dp))
+                                Text("⌄", fontSize = 14.sp)
+                            }
+                            DropdownMenu(
+                                expanded = versionExpanded,
+                                onDismissRequest = { versionExpanded = false }
+                            ) {
+                                listOf("4", "4a", "5").forEach { version ->
+                                    DropdownMenuItem(
+                                        text = { Text(version) },
+                                        onClick = { upstreamVersion = version; versionExpanded = false }
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+
+                if (upstreamType == "http" || upstreamType == "socks") {
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                        OutlinedTextField(
+                            value = upstreamHost, onValueChange = { upstreamHost = it },
+                            label = { Text("IP", style = MaterialTheme.typography.labelSmall) },
+                            modifier = Modifier.weight(1f).height(50.dp), singleLine = true,
+                            shape = RoundedCornerShape(28.dp),
+                            colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = Color(0xFF1976D2), unfocusedBorderColor = Color(0xFF64B5F6), focusedContainerColor = Color(0xFFE3F2FD), unfocusedContainerColor = Color(0xFFF1F8FF)),
+                            textStyle = MaterialTheme.typography.bodySmall
+                        )
+                        OutlinedTextField(
+                            value = upstreamPort, onValueChange = { upstreamPort = it.filter(Char::isDigit).take(5) },
+                            label = { Text("Port", style = MaterialTheme.typography.labelSmall) },
+                            modifier = Modifier.weight(1f).height(50.dp), singleLine = true,
+                            shape = RoundedCornerShape(28.dp),
+                            colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = Color(0xFF00897B), unfocusedBorderColor = Color(0xFF4DB6AC), focusedContainerColor = Color(0xFFE0F2F1), unfocusedContainerColor = Color(0xFFF1FAF8)),
+                            textStyle = MaterialTheme.typography.bodySmall
+                        )
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                        OutlinedTextField(
+                            value = upstreamUser, onValueChange = { upstreamUser = it },
+                            label = { Text("Username", style = MaterialTheme.typography.labelSmall) },
+                            modifier = Modifier.weight(1f).height(50.dp), singleLine = true,
+                            shape = RoundedCornerShape(28.dp),
+                            colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = Color(0xFF7E57C2), unfocusedBorderColor = Color(0xFF9575CD), focusedContainerColor = Color(0xFFEDE7F6), unfocusedContainerColor = Color(0xFFF7F3FC)),
+                            textStyle = MaterialTheme.typography.bodySmall
+                        )
+                        OutlinedTextField(
+                            value = upstreamPassword, onValueChange = { upstreamPassword = it },
+                            label = { Text("Password", style = MaterialTheme.typography.labelSmall) },
+                            modifier = Modifier.weight(1f).height(50.dp), singleLine = true,
+                            shape = RoundedCornerShape(28.dp),
+                            colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = Color(0xFFEF6C00), unfocusedBorderColor = Color(0xFFFFB74D), focusedContainerColor = Color(0xFFFFF3E0), unfocusedContainerColor = Color(0xFFFFF8EE)),
+                            textStyle = MaterialTheme.typography.bodySmall
+                        )
+                    }
+                }
+
+                if (upstreamType == "http") {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
+                    ) {
+                        Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically, modifier = Modifier.weight(0.82f)) {
+                            Text("TLS", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = if (upstreamTls) Color(0xFF087E65) else Color(0xFF455A64))
+                            Switch(checked = upstreamTls, onCheckedChange = { upstreamTls = it }, modifier = Modifier.graphicsLayer(scaleX = 0.68f, scaleY = 0.68f))
+                        }
+                        OutlinedTextField(
+                            value = upstreamSni, onValueChange = { upstreamSni = it },
+                            label = { Text("Server Name (SNI)", style = MaterialTheme.typography.labelSmall) },
+                            placeholder = { Text("shaparak.ir", style = MaterialTheme.typography.labelSmall) },
+                            modifier = Modifier.weight(1.55f).height(54.dp), singleLine = true,
+                            shape = RoundedCornerShape(28.dp),
+                            colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = Color(0xFFC2185B), unfocusedBorderColor = Color(0xFFF06292), focusedContainerColor = Color(0xFFFCE4EC), unfocusedContainerColor = Color(0xFFFFF1F5)),
+                            textStyle = MaterialTheme.typography.bodySmall
+                        )
+                    }
+                    Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                        Text("Insecure", fontSize = 13.sp, fontWeight = FontWeight.Medium)
+                        Switch(
+                            checked = upstreamInsecure, onCheckedChange = { upstreamInsecure = it },
+                            enabled = upstreamTls,
+                            modifier = Modifier.graphicsLayer(scaleX = 0.70f, scaleY = 0.70f)
+                        )
+                    }
+                }
+            }
+        }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
             OutlinedTextField(
                 value = upstreamHost, onValueChange = { upstreamHost = it },
@@ -188,25 +338,43 @@ private fun ConverterScreen() {
                 val nodes = parseInput(raw)
                 val root = starterConfig()
                 val outbounds = root.getJSONArray("outbounds")
-                val p = upstreamPort.toIntOrNull()
-                require(p != null && p in 1..65535) { "پورت Upstream نامعتبر است." }
-                require(upstreamHost.isNotBlank()) { "آدرس سرور Upstream را وارد کنید." }
-                val upstreamTag = "http-upstream"
-                val upstreamIndex = (0 until outbounds.length()).first {
-                    outbounds.optJSONObject(it)?.optString("tag") == "http-upstream"
+                val upstreamTag: String? = when (upstreamType) {
+                    "http" -> {
+                        val p = upstreamPort.toIntOrNull()
+                        require(p != null && p in 1..65535) { "پورت Upstream نامعتبر است." }
+                        require(upstreamHost.isNotBlank()) { "آدرس سرور Upstream را وارد کنید." }
+                        val upstream = JSONObject()
+                            .put("type", "http")
+                            .put("tag", "http-upstream")
+                            .put("server", upstreamHost.trim())
+                            .put("server_port", p)
+                            .put("username", upstreamUser)
+                            .put("password", upstreamPassword)
+                            .put("tls", JSONObject()
+                                .put("enabled", upstreamTls)
+                                .put("server_name", if (upstreamTls) upstreamSni.trim() else "")
+                                .put("insecure", upstreamTls && upstreamInsecure))
+                        outbounds.put(upstream)
+                        "http-upstream"
+                    }
+                    "socks" -> {
+                        val p = upstreamPort.toIntOrNull()
+                        require(p != null && p in 1..65535) { "پورت Upstream نامعتبر است." }
+                        require(upstreamHost.isNotBlank()) { "آدرس سرور Upstream را وارد کنید." }
+                        require(upstreamVersion in setOf("4", "4a", "5")) { "نسخه SOCKS نامعتبر است." }
+                        val upstream = JSONObject()
+                            .put("type", "socks")
+                            .put("tag", "socks-upstream")
+                            .put("server", upstreamHost.trim())
+                            .put("server_port", p)
+                            .put("version", upstreamVersion)
+                            .put("username", upstreamUser)
+                            .put("password", upstreamPassword)
+                        outbounds.put(upstream)
+                        "socks-upstream"
+                    }
+                    else -> null
                 }
-                val upstream = JSONObject()
-                    .put("type", "http")
-                    .put("tag", "http-upstream")
-                    .put("server", upstreamHost.trim())
-                    .put("server_port", p)
-                    .put("username", upstreamUser)
-                    .put("password", upstreamPassword)
-                    .put("tls", JSONObject()
-                        .put("enabled", upstreamTls)
-                        .put("server_name", if (upstreamTls) upstreamSni.trim() else "")
-                        .put("insecure", upstreamTls && upstreamInsecure))
-                outbounds.put(upstreamIndex, upstream)
                 val existingTags = (0 until outbounds.length()).mapNotNull { outbounds.optJSONObject(it)?.optString("tag") }.toMutableSet()
                 val tags = mutableListOf<String>()
                 nodes.forEachIndexed { i, node ->
@@ -354,15 +522,6 @@ private fun starterConfig(): JSONObject = JSONObject(
         {"outbounds": ["auto", "direct"], "tag": "proxy", "type": "selector", "default": "auto"},
         {"interval": "10m", "outbounds": [], "tag": "auto", "tolerance": 50, "type": "urltest", "url": "http://www.gstatic.com/generate_204"},
         {"tag": "direct", "type": "direct"},
-        {
-          "type": "http",
-          "tag": "http-upstream",
-          "server": "104.129.203.85",
-          "server_port": 9480,
-          "username": "",
-          "password": "",
-          "tls": {"enabled": false, "server_name": "", "insecure": false}
-        }
       ],
       "route": {
         "auto_detect_interface": true,
