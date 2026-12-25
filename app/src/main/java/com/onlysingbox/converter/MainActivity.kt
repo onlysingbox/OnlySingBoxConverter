@@ -465,7 +465,7 @@ private fun starterConfig(): JSONObject = JSONObject(
       "outbounds": [
         {"outbounds": ["auto", "direct"], "tag": "proxy", "type": "selector", "default": "auto"},
         {"interval": "10m", "outbounds": [], "tag": "auto", "tolerance": 50, "type": "urltest", "url": "http://www.gstatic.com/generate_204"},
-        {"tag": "direct", "type": "direct"},
+        {"tag": "direct", "type": "direct"}
       ],
       "route": {
         "auto_detect_interface": true,
